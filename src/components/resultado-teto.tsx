@@ -8,13 +8,11 @@ import { fontesPorCompetencia } from '@/lib/apresentacao/fontes';
 import { indicadoresExibiveis } from '@/lib/apresentacao/indicadores';
 import { anoInicial, montarMapa } from '@/lib/apresentacao/mapa';
 import { derivarVeredito, type Marca, type Marcas } from '@/lib/apresentacao/veredito';
-import { Acoes } from './acoes';
 import { AcordeaoAvisos, AlertaDeAvisos } from './bloco-avisos';
 import { BlocoIndicadores } from './bloco-indicadores';
 import { BlocoMei } from './bloco-mei';
+import { BlocoPrincipal } from './bloco-principal';
 import { ExtratoLido } from './extrato-lido';
-import { Funil } from './funil';
-import { Hoje } from './hoje';
 import { MapaTeto } from './mapa-teto';
 import { MesesNaoAvaliados } from './meses-nao-avaliados';
 import { Rodape } from './rodape';
@@ -94,22 +92,13 @@ export function TelaDoResultado({
         </div>
       )}
 
-      <div data-secao="hoje">
-        <Hoje sangria={sangria} acumulado={acumulado} competencia={competenciaDaSangria} />
-      </div>
-
-      {/* Entre o veredito e as ações: a manchete dá o número, o funil diz de onde ele veio,
-          e só então a página pede uma decisão. */}
-      {acumulado.mesesAcimaDoTeto > 0 && (
-        <div data-secao="funil">
-          <Funil acumulado={acumulado} />
-        </div>
-      )}
-
-      <div data-secao="acoes">
-        <Acoes
+      {/* O veredito, a conta de onde ele sai e o que fazer com ele: um bloco só. Eram três
+          seções falando do mesmo dinheiro, e a do meio citava um número sem origem. */}
+      <div data-secao="principal">
+        <BlocoPrincipal
+          sangria={sangria}
           acumulado={acumulado}
-          podeGerarDeclaracao={sangria.tipo === 'ativa'}
+          competencia={competenciaDaSangria}
           realce={realce}
           onVerMesesNoPrazo={() => {
             setRealce((ligado) => !ligado);

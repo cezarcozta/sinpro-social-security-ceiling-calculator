@@ -282,7 +282,7 @@ export function acumulado(parcial: Partial<Acumulado> = {}): Acumulado {
     mesesAcimaDoTeto: 0,
     mesesSemPedido: 0,
     mesesReconferir: 0,
-    competenciasAPedir: [],
+    aPedir: [],
     prazoMaisCurto: undefined,
     ...parcial,
   };
