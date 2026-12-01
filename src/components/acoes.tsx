@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Acumulado } from '@/lib/apresentacao/veredito';
+import { dataLegivel } from '@/lib/apresentacao/data';
 import { Dinheiro } from './dinheiro';
 
 /**
@@ -85,12 +86,19 @@ export function Acoes({
             <p className="text-base">Nenhum mês dentro do prazo de cinco anos tem valor a pedir.</p>
           )}
 
-          {acumulado.mesesUrgentes > 0 && (
+          {/* Antes esta linha dizia "1 mês prescreve em até 90 dias", que não diz **qual**
+              mês nem **quando** — o professor não tinha o que anotar na agenda. O prazo é a
+              única coisa nesta tela que expira, então ele sai com nome e data. */}
+          {acumulado.mesesUrgentes > 0 && acumulado.prazoMaisCurto && (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-base text-amber-950">
-              {acumulado.mesesUrgentes === 1
-                ? '1 mês prescreve em até 90 dias.'
-                : `${acumulado.mesesUrgentes} meses prescrevem em até 90 dias.`}{' '}
-              Depois disso esse valor não pode mais ser pedido.
+              <strong>{acumulado.prazoMaisCurto.competencia}</strong> vence em{' '}
+              <strong>{dataLegivel(acumulado.prazoMaisCurto.prescreveEm)}</strong>
+              {acumulado.prazoMaisCurto.diasRestantes === 0
+                ? ' — hoje é o último dia.'
+                : `, daqui a ${acumulado.prazoMaisCurto.diasRestantes} dias.`}{' '}
+              Depois dessa data o valor desse mês não pode mais ser pedido.
+              {acumulado.mesesUrgentes > 1 &&
+                ` Outros ${acumulado.mesesUrgentes - 1} meses vencem logo em seguida.`}
             </p>
           )}
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Acoes } from './acoes';
 import { derivarVeredito, type Acumulado } from '@/lib/apresentacao/veredito';
-import { RESULTADO_GATILHOS } from '@/lib/apresentacao/__fixtures__/gatilhos';
+import { acumulado, RESULTADO_GATILHOS } from '@/lib/apresentacao/__fixtures__/gatilhos';
 
 afterEach(cleanup);
 
@@ -61,9 +61,31 @@ describe('Acoes', () => {
     expect(screen.getByText(/nenhum mês dentro do prazo/i)).toBeTruthy();
   });
 
-  it('avisa quando há mês prescrevendo em até 90 dias', () => {
+  it('o aviso de urgência nomeia o mês e a data em que ele vence', () => {
     montarAcoes();
-    expect(screen.getByText(/90 dias/)).toBeTruthy();
+    const aviso = screen.getByText(/12\/2021/).closest('p');
+    expect(aviso?.textContent).toContain('20/01/2027');
+    expect(aviso?.textContent).toContain('62');
+  });
+
+  it('vencendo hoje, diz que é o último dia, não "faltam 0 dias"', () => {
+    montarAcoes({
+      acumulado: acumulado({
+        mesesAPedir: 1,
+        totalAPedirCentavos: 804,
+        mesesUrgentes: 1,
+        competenciasAPedir: ['12/2021'],
+        prazoMaisCurto: { competencia: '12/2021', prescreveEm: '2026-12-20', diasRestantes: 0 },
+      }),
+    });
+    expect(screen.getByText(/último dia/i)).toBeTruthy();
+  });
+
+  it('sem mês urgente, não há aviso de prazo', () => {
+    montarAcoes({
+      acumulado: acumulado({ mesesAPedir: 2, totalAPedirCentavos: 5000 }),
+    });
+    expect(screen.queryByText(/prescreve|vence/i)).toBeNull();
   });
 
   it('o botão "ver os N meses" chama o realce', () => {
