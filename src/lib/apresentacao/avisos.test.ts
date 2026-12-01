@@ -30,7 +30,7 @@ const vinculo = (seq: number, indicadores?: string[]): Vinculo => ({
 describe('avisosExibiveis', () => {
   it('tem frase própria para todos os códigos conhecidos', () => {
     const entradas = Object.entries(FRASES);
-    expect(entradas.length).toBe(13);
+    expect(entradas.length).toBe(15);
     for (const [codigo, { frase }] of entradas) {
       expect(frase.length).toBeGreaterThan(20);
       expect(frase).not.toContain(codigo);

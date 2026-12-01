@@ -40,7 +40,10 @@ describe('normalizarItens', () => {
   });
 });
 
-const PDF_LOCAL = 'extrato-exemplo.pdf';
+// O extrato real de referência, renomeado em 01/12/2026 quando os três tipos do Meu INSS
+// passaram a conviver na raiz. O nome errado aqui não quebra nada: o `skipIf` abaixo apenas
+// pula o teste em silêncio, que é o mesmo defeito que este ciclo está consertando no parser.
+const PDF_LOCAL = 'extrato-remune-exemplo.pdf';
 const require = createRequire(import.meta.url);
 const workerSrc = join(dirname(require.resolve('pdfjs-dist/package.json')), 'legacy', 'build', 'pdf.worker.min.mjs');
 

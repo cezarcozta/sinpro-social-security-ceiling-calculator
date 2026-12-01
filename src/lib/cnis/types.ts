@@ -105,7 +105,14 @@ export type WarningCode =
    * competências que ficaram de fora com ele. O aviso anterior diz a causa; este diz o
    * tamanho do prejuízo, em vez de deixar o usuário supor que não havia nada ali.
    */
-  | 'BLOCO_PULADO';
+  | 'BLOCO_PULADO'
+  /**
+   * Nenhum vínculo foi lido. Resultado vazio sem aviso é a pior falha que esta biblioteca
+   * pode ter: o "Extrato Ano Civil" devolvia catorze páginas de dados como silêncio.
+   */
+  | 'NENHUM_VINCULO'
+  /** Há vínculos, mas nenhuma competência em nenhum deles. */
+  | 'NENHUMA_COMPETENCIA';
 
 export type ParseWarning = {
   codigo: WarningCode;
@@ -116,7 +123,14 @@ export type ParseWarning = {
 
 export type ParseResult = { extrato: CnisExtrato; warnings: ParseWarning[] };
 
-export type ErroCode = 'NAO_E_CNIS' | 'SEM_CAMADA_DE_TEXTO' | 'PDF_PROTEGIDO';
+export type ErroCode =
+  | 'NAO_E_CNIS'
+  | 'SEM_CAMADA_DE_TEXTO'
+  | 'PDF_PROTEGIDO'
+  /** O "Relações Previdenciárias": lista os vínculos, sem os valores mês a mês. */
+  | 'EXTRATO_SEM_REMUNERACOES'
+  /** O "Extrato Ano Civil": consolida por ano, sem a tabela de competências do vínculo. */
+  | 'EXTRATO_ANO_CIVIL';
 
 export class CnisParseError extends Error {
   constructor(
