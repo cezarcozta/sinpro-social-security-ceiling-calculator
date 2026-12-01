@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisosExibiveis, FRASES } from './avisos';
+import { agruparAvisos, avisosExibiveis, FRASES, textoDeAlerta } from './avisos';
 import type { ParseResult, Vinculo } from '@/lib/cnis';
 import type { AvisoTeto, ResultadoTeto } from '@/lib/teto';
 
@@ -18,6 +18,18 @@ const TETO_VAZIO: ResultadoTeto = {
 };
 
 const PARSE_VAZIO: ParseResult = { extrato: { filiado: {}, vinculos: [], legenda: [] }, warnings: [] };
+
+/** Um aviso de gravidade média, do motor, para contrastar com os de gravidade alta. */
+const TETO_COM_AVISO_MEDIA: ResultadoTeto = {
+  ...TETO_VAZIO,
+  avisos: [
+    {
+      codigo: 'ALIQUOTA_DIVERGENTE',
+      competencia: '09/2026',
+      detalhe: 'alíquota 7,5% não bate',
+    },
+  ],
+};
 
 const vinculo = (seq: number, indicadores?: string[]): Vinculo => ({
   seq,
@@ -187,5 +199,121 @@ describe('avisosExibiveis — correções da revisão final', () => {
     expect(avisosExibiveis(PARSE_VAZIO, { ...TETO_VAZIO, dataReferencia: '2026-11-19' })).toEqual(
       [],
     );
+  });
+});
+
+/** Quatro `LAYOUT_DESCONHECIDO` como o extrato grande produz: um por vínculo quebrado. */
+const QUATRO_LAYOUTS: ParseResult = {
+  ...PARSE_VAZIO,
+  warnings: [1, 4, 12, 15].map((seq) => ({
+    codigo: 'LAYOUT_DESCONHECIDO' as const,
+    pagina: seq + 1,
+    seq,
+    detalhe: `tipo de filiado não reconhecido no vínculo ${seq}`,
+  })),
+};
+
+describe('agruparAvisos', () => {
+  it('quatro avisos do mesmo código viram um item com quatro ocorrências', () => {
+    const agrupados = agruparAvisos(avisosExibiveis(QUATRO_LAYOUTS, TETO_VAZIO));
+    expect(agrupados).toHaveLength(1);
+    expect(agrupados[0].quantidade).toBe(4);
+    expect(agrupados[0].ocorrencias).toHaveLength(4);
+    expect(agrupados[0].ocorrencias[0]).toMatch(/página 2, vínculo 1/);
+  });
+
+  it('agrupa por origem e código, não só por código', () => {
+    const parse: ParseResult = {
+      ...PARSE_VAZIO,
+      warnings: [{ codigo: 'COMPETENCIA_DUPLICADA', pagina: 2, seq: 1, detalhe: '08/2024' }],
+    };
+    const teto: ResultadoTeto = {
+      ...TETO_VAZIO,
+      avisos: [{ codigo: 'DUPLICADA_DESCARTADA', competencia: '08/2024', detalhe: 'segunda linha' }],
+    };
+    expect(agruparAvisos(avisosExibiveis(parse, teto))).toHaveLength(2);
+  });
+
+  it('mantém gravidade alta antes de media', () => {
+    const gravidades = agruparAvisos(avisosExibiveis(QUATRO_LAYOUTS, TETO_COM_AVISO_MEDIA)).map(
+      (a) => a.gravidade,
+    );
+    expect(gravidades).toEqual(['alta', 'media']);
+  });
+
+  it('não perde nenhum aviso: a soma das quantidades é o total de entrada', () => {
+    const avisos = avisosExibiveis(QUATRO_LAYOUTS, TETO_COM_AVISO_MEDIA);
+    expect(agruparAvisos(avisos).reduce((s, a) => s + a.quantidade, 0)).toBe(avisos.length);
+  });
+
+  it('aviso único vira grupo de quantidade 1, com a ocorrência preservada', () => {
+    const [grupo] = agruparAvisos(avisosExibiveis(PARSE_VAZIO, TETO_COM_AVISO_MEDIA));
+    expect(grupo.quantidade).toBe(1);
+    expect(grupo.ocorrencias).toEqual(['competência 09/2026 — alíquota 7,5% não bate']);
+  });
+});
+
+describe('textoDeAlerta', () => {
+  it('sem aviso de gravidade alta, não há linha no topo', () => {
+    expect(textoDeAlerta(agruparAvisos(avisosExibiveis(PARSE_VAZIO, TETO_COM_AVISO_MEDIA)))).toBeUndefined();
+  });
+
+  it('conta as ocorrências de gravidade alta, não os grupos', () => {
+    const comBlocoPulado: ParseResult = {
+      ...QUATRO_LAYOUTS,
+      warnings: [
+        ...QUATRO_LAYOUTS.warnings,
+        { codigo: 'BLOCO_PULADO', pagina: 6, detalhe: '2 competências' },
+      ],
+    };
+    expect(textoDeAlerta(agruparAvisos(avisosExibiveis(comBlocoPulado, TETO_VAZIO)))).toMatch(/5/);
+  });
+
+  it('não fala de vínculo quando o aviso de gravidade alta é a data do aparelho', () => {
+    const texto = textoDeAlerta(
+      agruparAvisos(avisosExibiveis(PARSE_VAZIO, { ...TETO_VAZIO, dataReferencia: '2015-03-01' })),
+    );
+    expect(texto).not.toMatch(/vínculo/i);
+  });
+
+  // A data torta do aparelho é o único caso em que os números do topo saem errados: tudo pode
+  // aparecer prescrito, e o professor conclui que não tem nada a pedir. Dizer "não entrou na
+  // conta" ali é a frase mais branda para o pior caso.
+  it('a data do aparelho ganha frase própria, sobre os prazos', () => {
+    const texto = textoDeAlerta(
+      agruparAvisos(avisosExibiveis(PARSE_VAZIO, { ...TETO_VAZIO, dataReferencia: '2015-03-01' })),
+    );
+    expect(texto).toMatch(/data do seu aparelho/i);
+    expect(texto).toMatch(/prazo/i);
+    expect(texto).not.toMatch(/entrado na conta/i);
+  });
+
+  it('com data torta e dado perdido junto, a data lidera', () => {
+    const parse: ParseResult = {
+      ...PARSE_VAZIO,
+      warnings: [{ codigo: 'BLOCO_PULADO', pagina: 6, detalhe: '2 competências' }],
+    };
+    const texto = textoDeAlerta(
+      agruparAvisos(avisosExibiveis(parse, { ...TETO_VAZIO, dataReferencia: '2015-03-01' })),
+    );
+    expect(texto).toMatch(/data do seu aparelho/i);
+  });
+
+  it('um aviso só fala no singular', () => {
+    const parse: ParseResult = {
+      ...PARSE_VAZIO,
+      warnings: [{ codigo: 'BLOCO_PULADO', pagina: 6, detalhe: '2 competências' }],
+    };
+    expect(textoDeAlerta(agruparAvisos(avisosExibiveis(parse, TETO_VAZIO)))).toMatch(/^1 ponto /);
+  });
+});
+
+describe('NATUREZA_INDEFINIDA', () => {
+  it('é gravidade media: nada se perdeu, o vínculo é que não tem mês', () => {
+    expect(FRASES.NATUREZA_INDEFINIDA.gravidade).toBe('media');
+  });
+
+  it('a frase não afirma que valores ficaram fora da conta', () => {
+    expect(FRASES.NATUREZA_INDEFINIDA.frase).not.toMatch(/entrou na conta/i);
   });
 });

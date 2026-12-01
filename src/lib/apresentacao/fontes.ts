@@ -18,11 +18,31 @@ import type { CnisExtrato, NaturezaVinculo } from '@/lib/cnis';
 export type FontePagadora = {
   /** Código do empregador como o CNIS escreve (CNPJ, CEI ou CNO), ou `vínculo N`. */
   rotulo: string;
+  /**
+   * Razão social, quando o extrato traz uma legível em "Origem do Vínculo". Campo novo ao
+   * lado do `rotulo`, nunca em vez dele: `textoDivergencia` usa o rótulo no registro que o
+   * professor guarda, e um teste de invariante casa a soma das fontes com a base do motor.
+   */
+  nome?: string;
   natureza: NaturezaVinculo;
   valorCentavos: number;
   /** `true` = valor escrito no extrato; `false` = remuneração, com desconto estimado. */
   lido: boolean;
 };
+
+/**
+ * "Origem do Vínculo" às vezes é a razão social, às vezes um código, às vezes a palavra que
+ * o CNIS usa para dizer que a linha não é um vínculo de trabalho. Serve como nome quando tem
+ * pelo menos uma letra e não é uma dessas palavras; fora disso, **não se inventa nome** e a
+ * tela mostra só o código, como antes.
+ */
+const PALAVRAS_ESTRUTURAIS = new Set(['Benefício']);
+
+export function nomeDoEmpregador(origem: string | undefined): string | undefined {
+  const texto = origem?.trim();
+  if (!texto || PALAVRAS_ESTRUTURAIS.has(texto) || !/\p{L}/u.test(texto)) return undefined;
+  return texto;
+}
 
 export function fontesPorCompetencia(extrato: CnisExtrato): Map<string, FontePagadora[]> {
   const porCompetencia = new Map<string, FontePagadora[]>();
@@ -35,6 +55,7 @@ export function fontesPorCompetencia(extrato: CnisExtrato): Map<string, FontePag
 
   for (const vinculo of extrato.vinculos) {
     const rotulo = vinculo.codigoEmp ?? `vínculo ${vinculo.seq}`;
+    const nome = nomeDoEmpregador(vinculo.origem);
 
     if (vinculo.natureza === 'CI_PROPRIO') {
       // Recolhimento próprio: duas guias no mesmo mês somam de verdade.
@@ -43,7 +64,13 @@ export function fontesPorCompetencia(extrato: CnisExtrato): Map<string, FontePag
         soma.set(c.competencia, (soma.get(c.competencia) ?? 0) + c.salarioContribuicaoCentavos);
       }
       for (const [competencia, valorCentavos] of soma) {
-        acrescentar(competencia, { rotulo, natureza: 'CI_PROPRIO', valorCentavos, lido: true });
+        acrescentar(competencia, {
+          rotulo,
+          nome,
+          natureza: 'CI_PROPRIO',
+          valorCentavos,
+          lido: true,
+        });
       }
       continue;
     }
@@ -55,6 +82,7 @@ export function fontesPorCompetencia(extrato: CnisExtrato): Map<string, FontePag
       vistas.add(r.competencia);
       acrescentar(r.competencia, {
         rotulo,
+        nome,
         natureza: vinculo.natureza,
         valorCentavos: r.valorCentavos,
         lido: false,

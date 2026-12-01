@@ -60,10 +60,13 @@ export const FRASES: Record<WarningCode | CodigoAvisoTeto, { frase: string; grav
         'O mesmo mês aparece mais de uma vez no extrato. Confira esse mês com atenção: pode ser repetição de leitura ou dois recolhimentos de verdade.',
       gravidade: 'media',
     },
+    // Gravidade `media`, não `alta`: no extrato real do Cesar isto saía quatro vezes em
+    // vermelho dizendo que nada daquele vínculo foi somado — quando o extrato simplesmente
+    // não traz mês nenhum ali. Nada se perdeu, então o aviso pede conferência, não alarme.
     NATUREZA_INDEFINIDA: {
       frase:
-        'Um vínculo veio sem tabela de meses, então o tipo dele foi deduzido do cadastro. Nenhum valor desse vínculo entrou na conta.',
-      gravidade: 'alta',
+        'Um vínculo do seu extrato não traz tabela de meses, então não havia valor nenhum para somar nele. O tipo do vínculo foi deduzido do cadastro.',
+      gravidade: 'media',
     },
     NATUREZA_DIVERGENTE: {
       frase:
@@ -222,7 +225,7 @@ export function avisosExibiveis(parse: ParseResult, teto: ResultadoTeto): AvisoE
       // mostrar o código cru, não em inflar a gravidade.
       gravidade: 'media',
       // "Conhecido" aqui é "a tela sabe dizer o que isto é". Sem descrição na legenda ela
-      // não sabe, mesmo classificando o código — e então o `BlocoAvisos` mostra o código
+      // não sabe, mesmo classificando o código — e então o `AcordeaoAvisos` mostra o código
       // cru, que é o que o professor tem para conferir no extrato.
       conhecido: indicador.classificado && indicador.descricao !== '',
       origem: 'inss',
@@ -231,4 +234,84 @@ export function avisosExibiveis(parse: ParseResult, teto: ResultadoTeto): AvisoE
   }
 
   return lista.sort((a, b) => PESO[a.gravidade] - PESO[b.gravidade]);
+}
+
+/**
+ * Avisos idênticos reunidos num item só: quatro `LAYOUT_DESCONHECIDO` viram "4 vínculos não
+ * puderam ser lidos", com a lista das ocorrências na linha de detalhe.
+ *
+ * Agrupar não é esconder — a §2 do design chama isso de anti-objetivo. A `quantidade` e as
+ * `ocorrencias` guardam tudo que a lista plana tinha; o que sai da tela é a repetição da
+ * mesma frase, que era o que ensinava o professor a não ler aviso nenhum.
+ */
+export type AvisoAgrupado = {
+  codigo: string;
+  frase: string;
+  gravidade: Gravidade;
+  origem: Origem;
+  conhecido: boolean;
+  /** Quantos avisos idênticos foram reunidos; 1 quando não houve agrupamento. */
+  quantidade: number;
+  /** `"contexto — detalhe"` de cada ocorrência, na ordem de entrada. */
+  ocorrencias: string[];
+};
+
+export function agruparAvisos(avisos: AvisoExibivel[]): AvisoAgrupado[] {
+  // Chave por origem **e** código: `COMPETENCIA_DUPLICADA` do parser e
+  // `DUPLICADA_DESCARTADA` do motor falam do mesmo mês com frases diferentes, e juntá-los
+  // apagaria a diferença entre "confira" e "descartamos a segunda linha".
+  const grupos = new Map<string, AvisoAgrupado>();
+
+  for (const aviso of avisos) {
+    const ocorrencia = aviso.contexto ? `${aviso.contexto} — ${aviso.detalhe}` : aviso.detalhe;
+    const chave = `${aviso.origem}|${aviso.codigo}`;
+    const grupo = grupos.get(chave);
+    if (grupo) {
+      grupo.quantidade += 1;
+      grupo.ocorrencias.push(ocorrencia);
+      continue;
+    }
+    grupos.set(chave, {
+      codigo: aviso.codigo,
+      frase: aviso.frase,
+      gravidade: aviso.gravidade,
+      origem: aviso.origem,
+      conhecido: aviso.conhecido,
+      quantidade: 1,
+      ocorrencias: [ocorrencia],
+    });
+  }
+
+  // A ordem é a de primeira aparição, e a entrada já vem ordenada por gravidade: o `sort` de
+  // `avisosExibiveis` continua sendo a única regra de ordem no módulo.
+  return [...grupos.values()];
+}
+
+/**
+ * A linha curta do topo da página, quando há aviso de gravidade alta (§6.3). Ela paga o
+ * requisito da §9 — a ressalva antes do número — sem a parede de texto que era o preço
+ * errado para isso.
+ *
+ * Conta **ocorrências**, não grupos, porque é o tamanho do estrago que importa. E não diz
+ * "vínculo": `DATA_SUSPEITA` e `BASE_AUSENTE` também são gravidade alta, e nomear vínculo
+ * ali seria mentir sobre a data do aparelho.
+ */
+export function textoDeAlerta(agrupados: AvisoAgrupado[]): string | undefined {
+  const altas = agrupados.filter((a) => a.gravidade === 'alta');
+
+  // `DATA_SUSPEITA` lidera e tem frase própria. É o único aviso em que os números do topo
+  // saem **errados** em vez de incompletos: com o relógio torto, tudo pode aparecer
+  // prescrito e o professor conclui que não tem nada a pedir. A frase genérica ("pode não
+  // ter entrado na conta") seria a mais branda do conjunto para o pior caso, e a frase que
+  // explica o problema mora no acordeão, que nasce fechado.
+  if (altas.some((a) => a.codigo === 'DATA_SUSPEITA')) {
+    return 'A data do seu aparelho está fora do período que esta calculadora cobre, e os prazos de cinco anos foram calculados com ela — ver avisos';
+  }
+
+  const pontos = altas.reduce((total, a) => total + a.quantidade, 0);
+  if (pontos === 0) return undefined;
+
+  return pontos === 1
+    ? '1 ponto do seu extrato pode não ter entrado na conta — ver avisos'
+    : `${pontos} pontos do seu extrato podem não ter entrado na conta — ver avisos`;
 }

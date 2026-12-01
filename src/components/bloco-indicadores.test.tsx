@@ -36,6 +36,11 @@ describe('BlocoIndicadores', () => {
     expect(container.querySelector('details')!.open).toBe(false);
   });
 
+  it('`aberto` abre o bloco, para conferir e imprimir', () => {
+    const { container } = render(<BlocoIndicadores indicadores={[MEI]} aberto />);
+    expect(container.querySelector('details')!.open).toBe(true);
+  });
+
   it('sem descrição na legenda, mostra o código cru em vez de inventar texto', () => {
     render(<BlocoIndicadores indicadores={[{ ...MEI, descricao: '' }]} />);
     expect(screen.getByText('IREC-MEI')).toBeTruthy();

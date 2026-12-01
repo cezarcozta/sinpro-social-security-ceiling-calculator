@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fontesPorCompetencia } from './fontes';
+import { fontesPorCompetencia, nomeDoEmpregador } from './fontes';
 import { PARSE_GATILHOS, RESULTADO_GATILHOS } from './__fixtures__/gatilhos';
 import type { CnisExtrato } from '@/lib/cnis';
 
@@ -88,5 +88,78 @@ describe('fontesPorCompetencia', () => {
 
   it('extrato sem vínculo devolve mapa vazio', () => {
     expect(fontesPorCompetencia({ filiado: {}, vinculos: [], legenda: [] }).size).toBe(0);
+  });
+});
+
+describe('nomeDoEmpregador', () => {
+  it('serve como nome quando tem pelo menos uma letra', () => {
+    expect(nomeDoEmpregador('COLEGIO EXEMPLO LTDA')).toBe('COLEGIO EXEMPLO LTDA');
+  });
+
+  it('não serve quando é só dígitos e pontuação', () => {
+    expect(nomeDoEmpregador('11.111.111/0001-11')).toBeUndefined();
+    expect(nomeDoEmpregador('1880866371')).toBeUndefined();
+  });
+
+  it('não serve quando é palavra-chave estrutural do CNIS', () => {
+    expect(nomeDoEmpregador('Benefício')).toBeUndefined();
+  });
+
+  it('ausente, vazio ou só espaço não inventa nome', () => {
+    expect(nomeDoEmpregador(undefined)).toBeUndefined();
+    expect(nomeDoEmpregador('   ')).toBeUndefined();
+  });
+});
+
+describe('fontesPorCompetencia — nome do empregador', () => {
+  const extratoCom = (origem: string | undefined): CnisExtrato => ({
+    filiado: {},
+    legenda: [],
+    vinculos: [
+      {
+        seq: 1,
+        codigoEmp: '11.111.111/0001-11',
+        tipoFiliado: 'Empregado',
+        natureza: 'CLT',
+        ...(origem === undefined ? {} : { origem }),
+        remuneracoes: [{ competencia: '08/2024', valorCentavos: 500000, indicadores: [] }],
+      },
+    ],
+  });
+
+  it('a fonte leva o nome do empregador quando a origem é legível', () => {
+    const fontes = fontesPorCompetencia(extratoCom('COLEGIO EXEMPLO LTDA'));
+    expect(fontes.get('08/2024')![0].nome).toBe('COLEGIO EXEMPLO LTDA');
+  });
+
+  it('sem origem legível a fonte fica só com o rótulo, como antes', () => {
+    const fontes = fontesPorCompetencia(extratoCom(undefined));
+    expect(fontes.get('08/2024')![0].nome).toBeUndefined();
+    expect(fontes.get('08/2024')![0].rotulo).toBe('11.111.111/0001-11');
+  });
+
+  it('o recolhimento próprio também leva o nome', () => {
+    const extrato: CnisExtrato = {
+      filiado: {},
+      legenda: [],
+      vinculos: [
+        {
+          seq: 1,
+          codigoEmp: '98.765.432',
+          origem: 'ESCOLA EXEMPLO',
+          tipoFiliado: 'Contribuinte Individual',
+          natureza: 'CI_PROPRIO',
+          contribuicoes: [
+            {
+              competencia: '09/2026',
+              contribuicaoCentavos: 33000,
+              salarioContribuicaoCentavos: 300000,
+              indicadores: [],
+            },
+          ],
+        },
+      ],
+    };
+    expect(fontesPorCompetencia(extrato).get('09/2026')![0].nome).toBe('ESCOLA EXEMPLO');
   });
 });

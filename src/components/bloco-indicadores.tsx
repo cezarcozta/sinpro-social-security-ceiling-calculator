@@ -5,18 +5,27 @@ import type { IndicadorExibivel } from '@/lib/apresentacao/indicadores';
  * Os indicadores do INSS que **não** são problema: o regime de recolhimento do professor,
  * que o motor leu e usou para derivar a alíquota.
  *
- * Fica fora do `BlocoAvisos` de propósito. Antes eles entravam lá, sob a frase "o INSS
+ * Fica fora do `AcordeaoAvisos` de propósito. Antes eles entravam lá, sob a frase "o INSS
  * marcou pendência", e o resultado era meia tela de aviso sobre o dado que a conta
  * entendeu — ruído que ensina o professor a não ler aviso nenhum.
  *
  * Nasce fechado: é informação de contexto, não ação. Quem quiser conferir o que o INSS
  * registrou abre; quem não quiser não perde nada.
+ *
+ * `aberto` é o "Abrir todos os anos (para conferir ou imprimir)" da página: um `<details>`
+ * fechado **imprime** fechado, e a §6.5 do design da tela diz que o papel traz tudo.
  */
-export function BlocoIndicadores({ indicadores }: { indicadores: IndicadorExibivel[] }): ReactNode {
+export function BlocoIndicadores({
+  indicadores,
+  aberto = false,
+}: {
+  indicadores: IndicadorExibivel[];
+  aberto?: boolean;
+}): ReactNode {
   if (indicadores.length === 0) return null;
 
   return (
-    <details className="rounded-md border border-neutral-300 bg-neutral-50 px-4 py-3">
+    <details open={aberto} className="rounded-md border border-neutral-300 bg-neutral-50 px-4 py-3">
       <summary className="cursor-pointer font-medium">
         Como o INSS registrou os seus recolhimentos
       </summary>
