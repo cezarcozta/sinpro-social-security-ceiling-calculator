@@ -87,6 +87,15 @@ describe('Acoes', () => {
     expect(screen.getByText(/PER\/DCOMP Web/)).toBeTruthy();
   });
 
+  // Portado de `veredito.test.tsx`, que sai no fim deste ciclo: a regra é da F3 e não tem
+  // outro dono. A tela não tem destinatário — não existe canal para encaminhar o professor.
+  it('nomeia o rito da restituição sem ensiná-lo, e sem mandar o professor a ninguém', () => {
+    montarAcoes();
+    expect(screen.getAllByText(/PER\/DCOMP/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: /e-CAC/i })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/sindicato|sinpro/i);
+  });
+
   it('os meses marcados como divergentes aparecem listados, fora do total', () => {
     montarAcoes({ acumulado: { ...ACUMULADO, competenciasDivergentes: ['08/2024'] } });
     expect(screen.getByText(/reconferir/i)).toBeTruthy();

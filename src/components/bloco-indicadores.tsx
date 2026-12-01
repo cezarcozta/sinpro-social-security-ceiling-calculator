@@ -5,7 +5,7 @@ import type { IndicadorExibivel } from '@/lib/apresentacao/indicadores';
  * Os indicadores do INSS que **não** são problema: o regime de recolhimento do professor,
  * que o motor leu e usou para derivar a alíquota.
  *
- * Fica fora do `BlocoAvisos` de propósito. Antes eles entravam lá, sob a frase "o INSS
+ * Fica fora do `AcordeaoAvisos` de propósito. Antes eles entravam lá, sob a frase "o INSS
  * marcou pendência", e o resultado era meia tela de aviso sobre o dado que a conta
  * entendeu — ruído que ensina o professor a não ler aviso nenhum.
  *

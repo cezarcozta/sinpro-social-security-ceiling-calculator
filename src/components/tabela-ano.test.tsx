@@ -104,6 +104,22 @@ describe('TabelaAno', () => {
     expect(codigo.closest('li')!.textContent).not.toMatch(/LTDA/);
   });
 
+  // Portado de `conferencia.test.tsx`, que sai no fim deste ciclo.
+  it('distingue fonte lida de fonte estimada por texto, não só por cor', () => {
+    const fontes = new Map<string, FontePagadora[]>([
+      [
+        '09/2026',
+        [
+          clt('11.111.111/0001-11', 700000),
+          { rotulo: '98.765.432', natureza: 'CI_PROPRIO', valorCentavos: 300000, lido: true },
+        ],
+      ],
+    ]);
+    montar({ ano: 2026, competenciaAberta: '09/2026', fontes });
+    expect(screen.getByText(/lido do extrato/i)).toBeTruthy();
+    expect(screen.getAllByText(/estimado/i).length).toBeGreaterThan(0);
+  });
+
   it('o mês prescrito traz a data e "fora do pedido"', () => {
     montar({ ano: 2021, competenciaAberta: '02/2021' });
     expect(screen.getByText(/20\/03\/2026/)).toBeTruthy();
