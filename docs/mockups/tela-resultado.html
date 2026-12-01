@@ -1,0 +1,671 @@
+<title>Simulação da Tela de Resultado</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: coluna única 940px, barra de cenário fixa no topo, blocos empilhados do veredito ao dado bruto. */
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface-2: #efefeb;
+    --ink: #1a1a17;
+    --ink-2: #52524c;
+    --ink-3: #7c7c74;
+    --line: #d9d9d2;
+    --line-strong: #a8a89f;
+    --accent: #1f5c4d;
+    --accent-soft: #e2efe9;
+    --urgent: #8a4b00;
+    --urgent-soft: #fdefdc;
+    --dead: #6f6f68;
+    --dead-soft: #e6e6e0;
+    --neutral-soft: #e9efee;
+
+    --font-head: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+    --font-body: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    --font-data: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15161a; --surface: #1e2026; --surface-2: #262930;
+      --ink: #eceae4; --ink-2: #b4b2ab; --ink-3: #87857e;
+      --line: #35383f; --line-strong: #585c66;
+      --accent: #6cc3a6; --accent-soft: #1d3b34;
+      --urgent: #e3a55f; --urgent-soft: #3a2a13;
+      --dead: #8d8b84; --dead-soft: #2a2c32;
+      --neutral-soft: #23292b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15161a; --surface: #1e2026; --surface-2: #262930;
+    --ink: #eceae4; --ink-2: #b4b2ab; --ink-3: #87857e;
+    --line: #35383f; --line-strong: #585c66;
+    --accent: #6cc3a6; --accent-soft: #1d3b34;
+    --urgent: #e3a55f; --urgent-soft: #3a2a13;
+    --dead: #8d8b84; --dead-soft: #2a2c32;
+    --neutral-soft: #23292b;
+    color-scheme: dark;
+  }
+
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+  * { box-sizing: border-box; }
+  h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; text-wrap: balance; line-height: 1.2; }
+  p { margin: 0; }
+  .wrap { max-width: 940px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+  /* ---- barra de simulação ---- */
+  .simbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--ink); color: var(--bg); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 21; background: var(--ink); }
+  .simbar .wrap { padding-block: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .simbar .tag { font-family: var(--font-data); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; opacity: .62; }
+  .switch { display: flex; gap: 4px; background: rgba(127,127,127,.22); padding: 3px; border-radius: 7px; }
+  .switch button { font: 500 13px/1 var(--font-body); border: 0; border-radius: 5px; padding: 7px 12px; background: transparent; color: inherit; cursor: pointer; opacity: .72; }
+  .switch button[aria-pressed="true"] { background: var(--bg); color: var(--ink); opacity: 1; font-weight: 600; }
+  .switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { padding-block: 22px 56px; display: flex; flex-direction: column; gap: 20px; }
+  .apphead { display: flex; flex-direction: column; gap: 6px; }
+  .apphead h1 { font-size: clamp(22px, 4vw, 29px); font-weight: 700; letter-spacing: -.015em; }
+  .privacy { font-size: 13.5px; color: var(--ink-2); background: var(--accent-soft); border-radius: 8px; padding: 9px 12px; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .card.flat { background: transparent; border: 0; padding: 0; }
+  .eyebrow { font-family: var(--font-data); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+
+  /* ---- veredito ---- */
+  .verdict { border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .verdict-top { padding: 20px 18px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
+  .verdict.money .verdict-top { background: var(--accent-soft); }
+  .verdict h2 { font-size: clamp(19px, 3.4vw, 25px); font-weight: 700; letter-spacing: -.01em; }
+  .bignum { font-family: var(--font-data); font-weight: 600; font-variant-numeric: tabular-nums; font-size: clamp(32px, 7vw, 46px); line-height: 1; letter-spacing: -.02em; }
+  .bignum .qual { font-family: var(--font-body); font-size: 14px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; margin-left: 8px; }
+  .monthchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-family: var(--font-data); font-size: 12.5px; font-weight: 500; padding: 4px 8px; border-radius: 5px; background: var(--surface); border: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; }
+  .chip.urg { background: var(--urgent-soft); border-color: var(--urgent); color: var(--urgent); }
+  .verdict-note { padding: 14px 18px; font-size: 14px; color: var(--ink-2); display: flex; flex-direction: column; gap: 8px; }
+  .verdict-note strong { color: var(--ink); }
+
+  /* ---- funil ---- */
+  .funnel { display: flex; flex-direction: column; gap: 7px; }
+  .frow { display: grid; grid-template-columns: 2.2rem 1fr; gap: 10px; align-items: start; font-size: 13.5px; }
+  .fnum { font-family: var(--font-data); font-weight: 600; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+  .fbar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 7px; }
+  .frow.keep .fnum { color: var(--accent); }
+  .frow.keep .fbar { background: var(--accent); }
+  .frow.drop { color: var(--ink-3); }
+  .frow.drop .fbar { background: var(--dead-soft); }
+  .flabel { display: block; color: var(--ink-2); }
+  .frow.keep .flabel { color: var(--ink); font-weight: 500; }
+
+  /* ---- alerta prazo ---- */
+  .deadline { background: var(--urgent-soft); border-left: 3px solid var(--urgent); border-radius: 0 7px 7px 0; padding: 11px 13px; font-size: 14px; color: var(--urgent); }
+  .deadline strong { font-family: var(--font-data); font-weight: 600; }
+
+  /* ---- ações ---- */
+  .actions { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .action { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+  .action.lead { border-color: var(--line-strong); }
+  .action h3 { font-size: 17px; font-weight: 600; }
+  .action p { font-size: 13.5px; color: var(--ink-2); }
+  .action .mt { margin-top: auto; }
+  .btn { font: 600 14px/1 var(--font-body); border: 0; border-radius: 7px; padding: 11px 15px; background: var(--ink); color: var(--bg); cursor: pointer; align-self: flex-start; }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn[disabled] { background: var(--dead-soft); color: var(--ink-3); cursor: not-allowed; }
+
+  /* ---- tabela de meses ---- */
+  .tscroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 620px; }
+  th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  thead th { font-family: var(--font-data); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 500; background: var(--surface-2); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+  td.comp { font-family: var(--font-data); font-weight: 600; }
+  tr.detail td { background: var(--surface-2); white-space: normal; font-size: 13px; color: var(--ink-2); padding-top: 11px; padding-bottom: 13px; }
+  .srcline { display: flex; justify-content: space-between; gap: 14px; font-family: var(--font-data); font-size: 12.5px; padding: 3px 0; border-bottom: 1px dotted var(--line); }
+  .srcline:last-of-type { border-bottom: 0; }
+  .srcline .nm { font-family: var(--font-body); color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .srcline.sum { font-weight: 600; color: var(--ink); border-top: 1px solid var(--line-strong); border-bottom: 0; margin-top: 4px; padding-top: 6px; }
+  .rowbtn { font: 500 12px/1 var(--font-body); background: transparent; border: 1px solid var(--line-strong); border-radius: 5px; padding: 5px 8px; color: var(--ink-2); cursor: pointer; }
+  .rowbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  tr.urgentrow td.comp { color: var(--urgent); }
+
+  /* ---- mapa ---- */
+  .mapgrid { overflow-x: auto; }
+  .mapinner { min-width: 560px; display: grid; grid-template-columns: 3.1rem repeat(13, 1fr); gap: 3px; }
+  .mcell, .mhead, .myear { font-family: var(--font-data); font-size: 11px; display: flex; align-items: center; justify-content: center; border-radius: 4px; height: 30px; font-variant-numeric: tabular-nums; }
+  .mhead { color: var(--ink-3); height: 22px; }
+  .myear { justify-content: flex-end; padding-right: 7px; font-weight: 600; color: var(--ink-2); }
+  .mcell { border: 1px solid transparent; }
+  .mcell.semDado { background: transparent; color: var(--ink-3); opacity: .4; }
+  .mcell.dentroDoTeto { background: var(--neutral-soft); color: var(--ink-3); }
+  .mcell.acimaSemPedido { background: var(--surface-2); color: var(--ink-2); border-color: var(--line-strong); }
+  .mcell.acimaPrescrito { background: var(--dead-soft); color: var(--dead); border-color: var(--dead); text-decoration: line-through; }
+  .mcell.acimaNoPrazo { background: var(--accent); color: var(--bg); font-weight: 600; }
+  .mcell.acimaNoPrazo.urg { background: var(--urgent); color: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid transparent; flex: none; }
+
+  /* ---- detalhes crus ---- */
+  details { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+  details + details { margin-top: 8px; }
+  summary { cursor: pointer; padding: 12px 15px; font-weight: 600; font-size: 14.5px; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-family: var(--font-data); color: var(--ink-3); font-size: 17px; }
+  details[open] summary::after { content: "−"; }
+  summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 9px; }
+  .dbody { padding: 0 15px 15px; display: flex; flex-direction: column; gap: 11px; font-size: 13.5px; color: var(--ink-2); }
+  .count { font-family: var(--font-data); font-size: 12px; color: var(--ink-3); font-weight: 500; }
+
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13.5px; }
+  .kv dt { color: var(--ink-3); }
+  .kv dd { margin: 0; font-family: var(--font-data); overflow-wrap: anywhere; }
+
+  .vlist { display: flex; flex-direction: column; gap: 0; }
+  .vrow { display: grid; grid-template-columns: 1.7rem 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .vrow:last-child { border-bottom: 0; }
+  .vseq { font-family: var(--font-data); font-size: 12px; color: var(--ink-3); }
+  .vname { font-size: 13.5px; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+  .vmeta { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-3); display: block; font-weight: 400; margin-top: 2px; overflow-wrap: anywhere; }
+  .vcount { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+  .pill { display: inline-block; font-family: var(--font-data); font-size: 10.5px; padding: 1px 5px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); margin-right: 3px; }
+  .pill.warn { background: var(--urgent-soft); border-color: var(--urgent); color: var(--urgent); }
+
+  .note { font-size: 13px; color: var(--ink-3); }
+  .cmt { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 11px 13px; border-radius: 0 7px 7px 0; font-size: 13.5px; color: var(--ink); }
+  .cmt b { font-family: var(--font-head); font-weight: 600; display: block; margin-bottom: 3px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  footer { border-top: 1px solid var(--line); padding-block: 18px 0; font-size: 12.5px; color: var(--ink-3); display: flex; flex-direction: column; gap: 6px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="simbar">
+  <div class="wrap">
+    <span class="tag">Simulação · dados reais do motor · ref. 01/12/2026</span>
+    <div class="switch" role="group" aria-label="Cenário">
+      <button type="button" data-cen="A" aria-pressed="true">A · Tem a receber</button>
+      <button type="button" data-cen="B" aria-pressed="false">B · Não tem a receber</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" id="app"></main>
+
+<script>
+const BRL = c => (c/100).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const HOJE = new Date(Date.UTC(2026, 11, 1));
+
+/* Prescrição: vence dia 20 do mês seguinte à competência, + 5 anos. 13/AAAA vale como 12/AAAA. */
+function prescricao(comp) {
+  const [mmRaw, aaaa] = comp.split('/').map(Number);
+  const mm = mmRaw === 13 ? 12 : mmRaw;
+  const mesVenc = (mm % 12) + 1;
+  const anoPres = aaaa + 5 + (mm === 12 ? 1 : 0);
+  const data = new Date(Date.UTC(anoPres, mesVenc - 1, 20));
+  const dias = Math.round((data - HOJE) / 86400000);
+  return {
+    texto: `${String(mesVenc).padStart(2,'0')}/${anoPres}`,
+    dataLonga: `20/${String(mesVenc).padStart(2,'0')}/${anoPres}`,
+    dias, noPrazo: dias >= 0, urgente: dias >= 0 && dias <= 90
+  };
+}
+function estado(m) {
+  if (!m.exc) return 'dentroDoTeto';
+  if (!m.aMaior) return 'acimaSemPedido';
+  return prescricao(m.c).noPrazo ? 'acimaNoPrazo' : 'acimaPrescrito';
+}
+
+/* ------------------------------------------------------------------ *
+ * Dados: saída real de calcularTeto() sobre os dois PDFs de exemplo.
+ * c=competência, s=soma das bases (centavos), t=teto, a=retido a maior.
+ * O cabeçalho do filiado foi trocado por dados fictícios.
+ * ------------------------------------------------------------------ */
+const mk = rows => rows.map(([c,s,t,a,multi]) => ({ c, s, t, a, multi: !!multi, exc: s > t }));
+
+const CEN = {
+A: {
+  rotulo: 'A · Tem a receber',
+  arquivo: 'extrato-remune2-exemplo.pdf',
+  geradoEm: '30/11/2026 11:45:53',
+  filiado: { nome:'MARIA APARECIDA SOUZA', nit:'120.77747.22-8', cpf:'000.000.000-00', nascimento:'14/02/1963', mae:'BENEDITA SOUZA' },
+  ignoradas: { n: 425, de: '02/1983', ate: '12/2020' },
+  multiplos: 69,
+  meses: mk([
+    ['01/2021',803449,643357,11728,1],['02/2021',764203,643357,3688,1],['03/2021',248452,643357,0,0],
+    ['04/2021',884370,643357,20511,1],['05/2021',804011,643357,9261,1],['06/2021',804011,643357,9261,1],
+    ['07/2021',917539,643357,24553,1],['08/2021',658738,643357,0,1],['09/2021',691079,643357,0,1],
+    ['10/2021',691079,643357,0,1],['11/2021',691079,643357,0,1],['12/2021',719399,643357,804,1],
+    ['01/2022',691079,708722,0,1],['02/2022',578140,708722,0,1],['03/2022',581744,708722,0,1],
+    ['04/2022',657118,708722,0,1],['05/2022',658963,708722,0,1],['06/2022',688516,708722,0,1],
+    ['07/2022',832518,708722,4632,1],['08/2022',679992,708722,0,1],['09/2022',668214,708722,0,1],
+    ['10/2022',668214,708722,0,1],['11/2022',672776,708722,0,1],['12/2022',672809,708722,0,1],
+    ['01/2023',668214,750749,0,1],['02/2023',682738,750749,0,1],['03/2023',669007,750749,0,1],
+    ['04/2023',669007,750749,0,1],['05/2023',669007,750749,0,1],['06/2023',669007,750749,0,1],
+    ['07/2023',914536,750749,8027,1],['08/2023',634823,750749,0,1],['09/2023',674325,750749,0,1],
+    ['10/2023',636454,750749,0,1],['11/2023',262319,750749,0,1],['12/2023',636454,750749,0,1],
+    ['01/2024',633768,778602,0,1],['02/2024',605953,778602,0,1],['03/2024',605953,778602,0,1],
+    ['04/2024',605953,778602,0,1],['05/2024',626239,778602,0,1],['06/2024',630054,778602,0,1],
+    ['07/2024',868162,778602,1344,1],['08/2024',658823,778602,0,1],['09/2024',658823,778602,0,1],
+    ['10/2024',658823,778602,0,1],['11/2024',658823,778602,0,1],['12/2024',658823,778602,0,1],
+    ['01/2025',659895,815741,0,1],['02/2025',660003,815741,0,1],['03/2025',660003,815741,0,1],
+    ['04/2025',686761,815741,0,1],['05/2025',689116,815741,0,1],['06/2025',695902,815741,0,1],
+    ['07/2025',922407,815741,2809,1],['08/2025',695902,815741,0,1],['09/2025',695902,815741,0,1],
+    ['10/2025',695902,815741,0,1],['11/2025',695902,815741,0,1],['12/2025',695902,815741,0,1],
+    ['01/2026',695902,847555,0,1],['02/2026',695902,847555,0,1],['03/2026',695902,847555,0,1],
+    ['04/2026',695902,847555,0,1],['05/2026',716858,847555,0,1],['06/2026',729416,847555,0,1],
+    ['07/2026',950237,847555,1474,1],['08/2026',722083,847555,0,1],['09/2026',722083,847555,0,1],
+    ['10/2026',742406,847555,0,1],['11/2026',565044,847555,0,0]
+  ]),
+  /* Quem somou, nos meses com valor a pedir. */
+  fontes: {
+    '12/2021': [['SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133',555559],['ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392',163840]],
+    '07/2022': [['SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133',614902],['ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392',217616]],
+    '07/2023': [['SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133',654088],['ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392',260448]],
+    '07/2024': [['SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133',686633],['ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392',181529]],
+    '07/2025': [['SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133',725451],['ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392',196956]],
+    '07/2026': [['SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133',740834],['ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392',209403]]
+  },
+  vinculos: [
+    [1,'CREACOES E CONFECCOES TELEKA LTDA','2957663265','19/05/1982','03/12/1982','CLT',0,['AVRC-DEF']],
+    [2,'ESCRIT PAULISTA DE REPRES TEC ADM S/C LTDA ESPARTA','58.200.478/0002-26','21/02/1983','12/04/1986','CLT',39,[]],
+    [3,'BANCO BRADESCO S.A.','60.746.948/0231-63','10/07/1986','08/05/1989','CLT',29,[]],
+    [4,'ESTADO DE SAO PAULO','46.379.400/0001-50','17/11/1986','—','CLT',0,['PEXT']],
+    [5,'MASSA FALIDA DO BANCO COMERCIAL BANCESA S/A','07.814.999/0016-38','25/09/1989','22/02/1991','CLT',18,['IREM-INDPEND']],
+    [6,'STANDARD CURSOS EDUCACIONAIS LTDA','55.041.206/0001-51','01/03/1990','30/06/1995','CLT',64,[]],
+    [7,'CENTRO ESTADUAL DE EDUCACAO TECNOLOGICA PAULA SOUZA','62.823.257/0008-77','05/10/1995','19/12/1995','CLT',2,['AVRC-DEF']],
+    [8,'STANDARD CURSOS EDUCACIONAIS LTDA','55.041.206/0001-51','01/02/1996','20/12/1996','CLT',11,[]],
+    [9,'INSTITUTO ALPHA DE EDUCACAO S/C LTDA','00.623.218/0001-00','01/03/1997','—','CLT',35,[]],
+    [10,'SECRETARIA DE ESTADO DA EDUCACAO - SEED','76.416.965/0001-21','04/06/1997','20/12/1997','CLT',5,['AVRC-DEF']],
+    [11,'SECRETARIA DE ESTADO DA EDUCACAO - SEED','76.416.965/0001-21','09/02/1998','10/02/2002','CLT',48,['AVRC-DEF','IREM-INDPEND']],
+    [12,'ESTADO DE SAO PAULO','46.379.400/0001-50','09/03/2002','—','CLT',0,['PEXT']],
+    [13,'FORTEC ASSESSORIA E TREINAMENTO LTDA','44.309.573/0002-58','15/10/2002','19/12/2003','CLT',14,['AVRC-DEF']],
+    [14,'SERVICO SOCIAL DA INDUSTRIA - SESI','03.779.133','28/07/2003','em aberto','CLT',282,['IVIN-POSSUI-REM-TRANS','IVIN-JORN-DIFERENCIADA','IREM-INDPEND']],
+    [15,'ESTADO DE SAO PAULO','46.379.400/0001-50','05/08/2004','—','CLT',0,['PEXT']],
+    [16,'SIND DOS PROFESSORES DE STO ANDRE S B CAMPO E S C SUL','53.714.440/0001-77','02/01/2008','—','CLT',24,[]],
+    [17,'SIND DOS PROFESSORES DE STO ANDRE S B CAMPO E S C SUL','53.714.440/0001-77','02/02/2008','—','CLT',1,[]],
+    [18,'ACADEMIA PAULISTA ANCHIETA LTDA','62.655.261/0014-11','27/02/2012','—','CLT',6,[]],
+    [19,'ANHANGUERA EDUCACIONAL PARTICIPACOES S/A','04.310.392','27/02/2012','em aberto','CLT',170,['IVIN-JORN-DIFERENCIADA','IREM-INDPEND','PEXT']],
+    [20,'ANHANGUERA EDUCACIONAL LTDA','05.808.792/0102-92','02/09/2013','18/12/2014','CLT',14,[]]
+  ],
+  indicadores: [
+    ['PREM-BLOQ-EC103','Pendência de bloqueio de remuneração/contribuição para ajuste entre competências.','11/2019 a 10/2026, 84 meses',false],
+    ['IREM-ACD','Remuneração possui parcela de Acordo, Convenção ou Dissídio Coletivo.','03/2024 a 04/2026, 6 meses',false],
+    ['IREM-INDPEND','Remunerações com indicadores/pendências','vínculos 5, 11, 14 e 19',true],
+    ['PEXT','Vínculo com informação extemporânea, passível de comprovação','vínculos 4, 12, 15 e 19',false],
+    ['AVRC-DEF','Acerto confirmado pelo INSS','vínculos 1, 7, 10, 11 e 13',false],
+    ['IVIN-JORN-DIFERENCIADA','Vínculo possui regime de jornada diferenciada','vínculos 14 e 19',false],
+    ['IVIN-POSSUI-REM-TRANS','Remuneração transferida por Cessionário de Dirigente Sindical ou Trabalhador Cedido.','vínculo 14',false],
+    ['IREM-PARC-DIR-SIND','Remuneração possui parcela decorrente de Dirigente Sindical','11/2023',false],
+    ['PSC-MEN-SM-EC103','Somatório dos salários de contribuição menor que o mínimo na competência.','11/2023',true],
+    ['PREM-FVIN','Remuneração após o fim do vínculo','03/1991',false],
+    ['PREM-IVIN','Remuneração antes do início do vínculo','01/1998',false]
+  ],
+  avisos: [
+    ['Competência repetida, uma linha descartada','Vínculo 14 (SESI) traz 03/2024, 04/2024, 03/2025, 04/2025, 03/2026 e 04/2026 duas vezes na mesma tabela. Ficou a primeira ocorrência de cada; somar as duas dobraria a base do mês.','6 meses'],
+    ['Benefício fora do cálculo','O vínculo 21 é um benefício ("42 — Aposentadoria por tempo de contribuição"), não trabalho. 23 competências dele ficaram fora, porque benefício não é salário de contribuição.','23 meses'],
+    ['Natureza inferida do tipo de filiado','Os vínculos 1, 4, 12 e 15 não trazem tabela de competências. Tratamos como CLT pelo tipo de filiado — nenhum deles tem valor, então não muda nenhuma soma.','4 vínculos'],
+    ['Fora do período coberto','425 competências, de 02/1983 a 12/2020, não têm tabela de teto nesta versão (ela cobre 2021 a 2026). Não entram em nenhum total.','425 meses']
+  ]
+},
+B: {
+  rotulo: 'B · Não tem a receber',
+  arquivo: 'extrato-remune-exemplo.pdf',
+  geradoEm: '18/11/2026 08:29:58',
+  filiado: { nome:'JOÃO PEDRO LIMA', nit:'115.79114.28-2', cpf:'000.000.000-00', nascimento:'20/12/1986', mae:'TEREZA LIMA' },
+  ignoradas: { n: 19, de: '03/2017', ate: '12/2020' },
+  multiplos: 1,
+  meses: mk([
+    ['01/2021',60400,643357,0,0],['02/2021',110000,643357,0,0],
+    ['10/2021',110000,643357,0,0],['11/2021',110000,643357,0,0],['12/2021',110000,643357,0,0],
+    ['01/2022',121200,708722,0,0],['02/2022',121200,708722,0,0],['03/2022',121200,708722,0,0],
+    ['04/2022',121200,708722,0,0],['05/2022',121200,708722,0,0],['06/2022',121200,708722,0,0],
+    ['07/2022',121200,708722,0,0],['08/2022',121200,708722,0,0],['09/2022',121200,708722,0,0],
+    ['10/2022',121200,708722,0,0],['11/2022',121200,708722,0,0],
+    ['01/2023',26655,750749,0,0],['02/2023',800000,750749,0,0],['03/2023',800000,750749,0,0],
+    ['04/2023',800000,750749,0,0],['05/2023',808720,750749,0,0],['06/2023',1042853,750749,0,0],
+    ['07/2023',882836,750749,0,0],['08/2023',827733,750749,0,0],['09/2023',808720,750749,0,0],
+    ['10/2023',808720,750749,0,0],['11/2023',952145,750749,0,0],['12/2023',808720,750749,0,0],
+    ['01/2024',808720,778602,0,0],['02/2024',958914,778602,0,0],['03/2024',1108226,778602,0,0],
+    ['04/2024',1051336,778602,0,0],['05/2024',1086436,778602,0,0],['06/2024',1086436,778602,0,0],
+    ['07/2024',1172252,778602,0,0],['08/2024',1086436,778602,0,0],['09/2024',1248804,778602,0,0],
+    ['10/2024',1086436,778602,0,0],['11/2024',1086436,778602,0,0],['12/2024',1086436,778602,0,0],
+    ['01/2025',1086436,815741,0,0],['02/2025',1086436,815741,0,0],['03/2025',1086436,815741,0,0],
+    ['04/2025',1086436,815741,0,0],['05/2025',1137593,815741,0,0],['06/2025',1109656,815741,1100,1],
+    ['07/2025',486534,815741,0,0],['08/2025',392000,815741,0,0],['09/2025',392000,815741,0,0],
+    ['10/2025',392000,815741,0,0],['11/2025',392000,815741,0,0],['12/2025',392000,815741,0,0],
+    ['01/2026',392000,847555,0,0],['02/2026',392000,847555,0,0],['03/2026',392000,847555,0,0],
+    ['04/2026',392000,847555,0,0],['05/2026',392000,847555,0,0],['06/2026',402000,847555,0,0],
+    ['07/2026',419042,847555,0,0],['08/2026',410521,847555,0,0],['09/2026',410521,847555,0,0],
+    ['10/2026',372343,847555,0,0]
+  ]),
+  fontes: {
+    '06/2025': [['LWSA S/A','02.351.877',1099656],['AGRUPAMENTO DE CONTRATANTES/COOPERATIVAS','contribuinte individual',10000]]
+  },
+  vinculos: [
+    [1,'ABSOLUTE LOGISTICS LTDA','11.734.601/0001-44','20/03/2017','15/06/2018','CLT',16,[]],
+    [2,'RECOLHIMENTO (contribuinte individual)','—','01/10/2020','28/02/2021','CI próprio',5,['IREC-INDPEND']],
+    [3,'RECOLHIMENTO (contribuinte individual)','—','01/10/2021','30/11/2022','CI próprio',14,['IREC-INDPEND']],
+    [4,'LWSA S/A','02.351.877','30/01/2023','27/06/2025','CLT',30,['IREM-INDPEND']],
+    [5,'AGRUPAMENTO DE CONTRATANTES/COOPERATIVAS','—','01/06/2025','31/10/2026','CI prestador',17,[]]
+  ],
+  indicadores: [
+    ['IREC-MEI','Contribuição da competência recolhida com código MEI','10/2020 a 11/2022, 19 meses',true,'info'],
+    ['IREC-LC123','Recolhimento no Plano Simplificado de Previdência Social (LC 123/2006)','10/2020 a 11/2022, 19 meses',true,'info'],
+    ['IREC-INDPEND','Recolhimentos com indicadores/pendências','vínculos 2 e 3',true],
+    ['IREM-INDPEND','Remunerações com indicadores/pendências','vínculo 4',true],
+    ['PSC-MEN-SM-EC103','Somatório dos salários de contribuição menor que o mínimo na competência.','01/2021 e 01/2023',true]
+  ],
+  avisos: [
+    ['Fora do período coberto','19 competências, de 03/2017 a 12/2020, não têm tabela de teto nesta versão (ela cobre 2021 a 2026). Não entram em nenhum total.','19 meses']
+  ]
+}
+};
+
+/* ---------- derivações ---------- */
+function derivar(d) {
+  const acima = d.meses.filter(m => m.exc);
+  const semPedido = acima.filter(m => !m.a);
+  const comValor = acima.filter(m => m.a);
+  const noPrazo = comValor.filter(m => prescricao(m.c).noPrazo);
+  const prescritos = comValor.filter(m => !prescricao(m.c).noPrazo);
+  const urgentes = noPrazo.filter(m => prescricao(m.c).urgente);
+  const soma = l => l.reduce((t,m) => t + m.a, 0);
+  const ultimo = d.meses[d.meses.length - 1];
+  return { acima, semPedido, comValor, noPrazo, prescritos, urgentes,
+           totalPrazo: soma(noPrazo), totalPrescrito: soma(prescritos), ultimo };
+}
+
+/* ---------- blocos ---------- */
+function veredito(d, v) {
+  const tem = v.noPrazo.length > 0 && v.totalPrazo > 0;
+  const urg = v.urgentes[0] && prescricao(v.urgentes[0].c);
+  const chips = v.noPrazo.map(m => {
+    const p = prescricao(m.c);
+    return `<span class="chip${p.urgente ? ' urg' : ''}">${m.c}</span>`;
+  }).join('');
+
+  const topo = tho => `<div class="verdict-top">${tho}</div>`;
+
+  if (!tem) {
+    return `<section class="verdict">
+      ${topo(`
+        <h2>Nada a pedir de volta — e isso não é erro de leitura</h2>
+        <p>Em <strong>${v.acima.length} dos ${d.meses.length} meses avaliados</strong> a soma dos seus salários passou do teto do INSS. Em nenhum deles houve desconto a mais: o desconto já parou no teto, como deveria.</p>
+      `)}
+      <div class="verdict-note">
+        <p><strong>Passar do teto não é o problema.</strong> O problema é passar do teto com <em>duas fontes pagadoras</em>, porque cada uma desconta sem saber da outra. Com uma fonte só, ela desconta até o teto e para — foi o que aconteceu aqui em ${v.semPedido.length} meses.</p>
+        ${v.comValor.length ? `<p>Há um mês fora desse padrão: <strong>${v.comValor[0].c}</strong>, quando dois pagadores coincidiram. A estimativa de excesso é ${BRL(v.comValor[0].a)} — um pedido no PER/DCOMP Web custa mais tempo do que isso devolve, mas o número está aí para você decidir.</p>` : ''}
+        <p>No último mês do extrato (<strong>${v.ultimo.c}</strong>) a soma foi ${BRL(v.ultimo.s)}, abaixo do teto de ${BRL(v.ultimo.t)}. Não há desconto em curso para interromper.</p>
+      </div>
+    </section>`;
+  }
+
+  return `<section class="verdict money">
+    ${topo(`
+      <p class="eyebrow">Estimativa a pedir de volta · ${v.noPrazo.length} ${v.noPrazo.length === 1 ? 'mês' : 'meses'} ainda no prazo</p>
+      <p class="bignum">${BRL(v.totalPrazo)}<span class="qual">estimado</span></p>
+      <div class="monthchips">${chips}</div>
+      <p style="font-size:14px;color:var(--ink-2)">Todos são meses em que <strong>duas escolas</strong> descontaram INSS sem saber uma da outra. Repare no padrão: menos 12/2021, é <strong>julho de todo ano</strong> — o mês em que o SESI paga a mais.</p>
+    `)}
+    ${urg ? `<div class="verdict-note" style="padding-bottom:0"><div class="deadline">
+      <strong>${v.urgentes[0].c}</strong> vence em <strong>${urg.dataLonga}</strong> — faltam ${urg.dias} dias. Depois dessa data o valor desse mês não pode mais ser pedido, em nenhuma hipótese.
+    </div></div>` : ''}
+    <div class="verdict-note">
+      <p><strong>No último mês do extrato (${v.ultimo.c}) você não passou do teto</strong>, então não há desconto em curso para interromper hoje. O que existe é passado, e passado se pede de volta na Receita — não se resolve com carta ao RH.</p>
+    </div>
+  </section>`;
+}
+
+function funil(d, v) {
+  const total = d.meses.length;
+  const rows = [
+    ['', v.acima.length, `meses em que a soma dos salários passou do teto, dos ${total} avaliados`, 'start'],
+    ['−', v.semPedido.length, 'passaram do teto mas <strong>não geraram desconto a mais</strong> — uma fonte pagadora só, que já parou no teto', 'drop'],
+    ['−', v.prescritos.length, `tinham valor, mas o prazo de 5 anos <strong>já venceu</strong>${v.totalPrescrito ? ` (${BRL(v.totalPrescrito)} perdidos)` : ''}`, 'drop'],
+    ['=', v.noPrazo.length, `com valor e <strong>dentro do prazo</strong> — é daqui que sai ${BRL(v.totalPrazo)}`, 'keep']
+  ].filter(r => r[1] > 0 || r[3] === 'keep' || r[3] === 'start');
+
+  const max = Math.max(...rows.map(r => r[1]), 1);
+  return `<section class="card">
+    <div>
+      <h3 style="font-size:17px">Por que ${v.acima.length} viram ${v.noPrazo.length}</h3>
+      <p class="note" style="margin-top:3px">A tela de hoje mostra os dois números em lugares diferentes, sem nada explicando a diferença. São situações diferentes.</p>
+    </div>
+    <div class="funnel">
+      ${rows.map(([sig, n, txt, cls]) => `
+        <div class="frow ${cls}">
+          <span class="fnum">${sig} ${n}</span>
+          <span><span class="flabel">${txt}</span><span class="fbar" style="width:${Math.max(6, n/max*100)}%"></span></span>
+        </div>`).join('')}
+    </div>
+  </section>`;
+}
+
+function acoes(d, v) {
+  const tem = v.noPrazo.length > 0 && v.totalPrazo > 0;
+  const sangriaAtiva = v.ultimo.exc && v.ultimo.a > 0;
+  return `<section>
+    <h2 style="font-size:19px;margin-bottom:11px">O que dá para fazer</h2>
+    <div class="actions">
+      <div class="action${sangriaAtiva ? ' lead' : ''}">
+        <h3>Parar o desconto a mais</h3>
+        <p>${sangriaAtiva
+          ? 'A declaração de múltiplos vínculos entregue à escola que desconta por último interrompe o excesso a partir do próximo salário.'
+          : `No último mês do extrato (${v.ultimo.c}) não houve desconto a mais, então não há nada em curso para interromper. Se você acabou de assumir uma segunda escola, o extrato ainda não mostra isso — vale entregar a declaração mesmo assim.`}</p>
+        <div class="mt"><button class="btn" type="button" disabled>Gerar declaração para o RH</button>
+        <p class="note" style="margin-top:6px">Ainda não está pronta — é o próximo passo do projeto.</p></div>
+      </div>
+      <div class="action${tem ? ' lead' : ''}">
+        <h3>Pedir de volta o que já pagou</h3>
+        ${tem
+          ? `<p style="font-family:var(--font-data);font-size:22px;font-weight:600;color:var(--ink)">${BRL(v.totalPrazo)}</p>
+             <p>Em ${v.noPrazo.length} pedidos separados no <strong>PER/DCOMP Web</strong> do e-CAC — um por mês, não um só pelo total. A Receita indefere pedido agrupado.</p>`
+          : `<p>Nenhum mês dentro do prazo tem valor a pedir.</p>`}
+        ${tem ? `<div class="mt"><button class="btn" type="button" id="btn-realce">Realçar esses ${v.noPrazo.length} meses no mapa</button></div>` : ''}
+      </div>
+    </div>
+    ${v.prescritos.length ? `<p class="note" style="margin-top:10px">Fora do pedido: ${BRL(v.totalPrescrito)} em ${v.prescritos.length} ${v.prescritos.length === 1 ? 'mês já prescrito' : 'meses já prescritos'} (${v.prescritos.map(m=>m.c).join(', ')}). Listado só para conferência — esse dinheiro não volta mais.</p>` : ''}
+  </section>`;
+}
+
+function tabelaMeses(d, v) {
+  const lista = v.comValor.length ? v.comValor : v.acima.slice(0, 12);
+  const titulo = v.comValor.length ? 'Os meses com desconto a mais, linha por linha' : 'Os meses acima do teto (12 primeiros)';
+  const sub = v.comValor.length
+    ? 'Confira cada linha contra o seu PDF antes de abrir pedido. Um pedido com valor errado é indeferido e consome o prazo.'
+    : 'A soma passou do teto, mas a retenção já tinha parado no teto. Nada a pedir — e o motor mostra a conta para você conferir.';
+
+  const linhas = lista.map((m, i) => {
+    const p = prescricao(m.c);
+    const fontes = d.fontes[m.c];
+    const st = estado(m);
+    return `<tr class="${p.urgente && m.a ? 'urgentrow' : ''}">
+      <td class="comp">${m.c}</td>
+      <td class="num">${BRL(m.s)}</td>
+      <td class="num" style="color:var(--ink-3)">${BRL(m.t)}</td>
+      <td class="num">${BRL(m.s - m.t)}</td>
+      <td class="num" style="font-weight:600;color:${m.a ? (st==='acimaPrescrito' ? 'var(--dead)' : 'var(--accent)') : 'var(--ink-3)'}">${BRL(m.a)}</td>
+      <td class="num" style="font-size:12.5px;color:${p.urgente && m.a ? 'var(--urgent)' : 'var(--ink-3)'}">${m.a ? (p.noPrazo ? `${p.dias} d` : 'vencido') : '—'}</td>
+      <td>${fontes ? `<button class="rowbtn" type="button" data-row="${i}" aria-expanded="false">de onde veio</button>` : ''}</td>
+    </tr>
+    ${fontes ? `<tr class="detail" id="det-${i}" hidden><td colspan="7">
+      ${fontes.map(([nome, doc, val]) => `<span class="srcline"><span class="nm">${nome}<br><span style="color:var(--ink-3);font-size:11.5px">${doc}</span></span><span>${BRL(val)}</span></span>`).join('')}
+      <span class="srcline sum"><span class="nm">Soma das fontes</span><span>${BRL(m.s)}</span></span>
+      <span class="srcline"><span class="nm">Teto do mês</span><span>− ${BRL(m.t)}</span></span>
+      <span class="srcline sum"><span class="nm">Parte do salário acima do teto (conta exata)</span><span>${BRL(m.s - m.t)}</span></span>
+      <p style="margin-top:9px">Sobre essa parte estimamos ${BRL(m.a)} de desconto a mais. <strong>O valor em dinheiro é estimativa</strong>: o CNIS informa quanto você ganhou, não quanto cada fonte descontou. ${m.a ? `Prescreve em ${p.dataLonga}.` : ''}</p>
+    </td></tr>` : ''}`;
+  }).join('');
+
+  return `<section class="card flat">
+    <div style="margin-bottom:10px">
+      <h2 style="font-size:19px">${titulo}</h2>
+      <p class="note" style="margin-top:3px">${sub}</p>
+    </div>
+    <div class="tscroll"><table>
+      <thead><tr>
+        <th>Mês</th><th class="num">Soma dos salários</th><th class="num">Teto</th>
+        <th class="num">Acima do teto</th><th class="num">A pedir (est.)</th><th class="num">Prazo</th><th></th>
+      </tr></thead>
+      <tbody>${linhas}</tbody>
+    </table></div>
+  </section>`;
+}
+
+function mapa(d, v) {
+  const porComp = Object.fromEntries(d.meses.map(m => [m.c, m]));
+  const anos = [...new Set(d.meses.map(m => +m.c.split('/')[1]))].sort((a,b) => b-a);
+  const head = `<span></span>` + ['J','F','M','A','M','J','J','A','S','O','N','D','13º']
+    .map(l => `<span class="mhead">${l}</span>`).join('');
+
+  const linhas = anos.map(ano => {
+    const cels = Array.from({length: 13}, (_, i) => {
+      const c = `${String(i+1).padStart(2,'0')}/${ano}`;
+      const m = porComp[c];
+      if (!m) return `<span class="mcell semDado" title="${c} — sem dado">·</span>`;
+      const st = estado(m);
+      const p = prescricao(m.c);
+      const urg = st === 'acimaNoPrazo' && p.urgente ? ' urg' : '';
+      const rot = { acimaNoPrazo: BRL(m.a).replace('R$ ',''), acimaPrescrito: BRL(m.a).replace('R$ ',''), acimaSemPedido: '!', dentroDoTeto: '·' }[st];
+      const expl = { acimaNoPrazo: 'acima do teto, a pedir', acimaPrescrito: 'acima do teto, prescrito', acimaSemPedido: 'acima do teto, nada a pedir', dentroDoTeto: 'dentro do teto' }[st];
+      return `<span class="mcell ${st}${urg}" title="${c} — ${expl} · soma ${BRL(m.s)} · teto ${BRL(m.t)}">${rot}</span>`;
+    }).join('');
+    return `<span class="myear">${ano}</span>${cels}`;
+  }).join('');
+
+  const sw = (cls, txt) => `<span><span class="swatch mcell ${cls}" style="height:14px"></span>${txt}</span>`;
+
+  return `<section class="card">
+    <div>
+      <h2 style="font-size:19px">Mapa mês a mês</h2>
+      <p class="note" style="margin-top:3px">Passe o mouse em qualquer célula para ver a soma e o teto daquele mês.</p>
+    </div>
+    <div class="mapgrid"><div class="mapinner" id="mapinner">${head}${linhas}</div></div>
+    <div class="legend">
+      ${sw('acimaNoPrazo','acima do teto, a pedir')}
+      ${sw('acimaNoPrazo urg','vence em até 90 dias')}
+      ${sw('acimaPrescrito','prescrito, fora do pedido')}
+      ${sw('acimaSemPedido','acima do teto, nada a pedir')}
+      ${sw('dentroDoTeto','dentro do teto')}
+      ${sw('semDado','sem dado no extrato')}
+    </div>
+    <p class="note">Antes de ${d.meses[0].c} o extrato tem mais ${d.ignoradas.n} competências (${d.ignoradas.de} a ${d.ignoradas.ate}). Esta versão cobre 2021 a 2026 e não calcula teto fora disso — nenhuma delas poderia ser pedida de qualquer forma.</p>
+  </section>`;
+}
+
+function dadosBrutos(d, v) {
+  const f = d.filiado;
+  const vin = d.vinculos.map(([seq, nome, doc, ini, fim, nat, n, inds]) => `
+    <div class="vrow">
+      <span class="vseq">${String(seq).padStart(2,'0')}</span>
+      <span class="vname">${nome}
+        <span class="vmeta">${doc} · ${ini} → ${fim} · ${nat}</span>
+        ${inds.length ? `<span style="display:block;margin-top:4px">${inds.map(i => `<span class="pill">${i}</span>`).join('')}</span>` : ''}
+      </span>
+      <span class="vcount">${n ? `${n} ${n === 1 ? 'mês' : 'meses'}` : 'sem valores'}</span>
+    </div>`).join('');
+
+  const ind = d.indicadores.map(([cod, desc, onde, classif, tipo]) => `
+    <div class="vrow">
+      <span class="vseq"></span>
+      <span class="vname"><span class="pill ${tipo === 'info' ? '' : (classif ? 'warn' : '')}">${cod}</span>
+        <span class="vmeta" style="margin-top:4px">${desc}</span></span>
+      <span class="vcount">${onde}</span>
+    </div>`).join('');
+
+  const av = d.avisos.map(([t, txt, n]) => `
+    <div class="vrow">
+      <span class="vseq"></span>
+      <span class="vname">${t}<span class="vmeta" style="font-family:var(--font-body);font-size:13px;color:var(--ink-2);margin-top:3px">${txt}</span></span>
+      <span class="vcount">${n}</span>
+    </div>`).join('');
+
+  return `<section>
+    <h2 style="font-size:19px;margin-bottom:4px">O que lemos do seu PDF</h2>
+    <p class="note" style="margin-bottom:11px">Tudo o que o extrato entregou, inclusive o que não entrou na conta. Se algo aqui estiver errado, o número lá em cima está errado junto.</p>
+
+    <details open><summary>Cabeçalho do extrato <span class="count">${d.arquivo}</span></summary>
+      <div class="dbody">
+        <dl class="kv">
+          <dt>Nome</dt><dd>${f.nome}</dd>
+          <dt>NIT</dt><dd>${f.nit}</dd>
+          <dt>CPF</dt><dd>${f.cpf}</dd>
+          <dt>Nascimento</dt><dd>${f.nascimento}</dd>
+          <dt>Nome da mãe</dt><dd>${f.mae}</dd>
+          <dt>Extrato gerado em</dt><dd>${d.geradoEm}</dd>
+          <dt>Último mês lido</dt><dd>${v.ultimo.c}</dd>
+        </dl>
+        <p class="note">Nome, CPF e filiação são usados só para preencher a declaração ao RH. Nada disso sai do seu navegador.</p>
+      </div>
+    </details>
+
+    <details><summary>Vínculos encontrados <span class="count">${d.vinculos.length}</span></summary>
+      <div class="dbody"><div class="vlist">${vin}</div></div>
+    </details>
+
+    <details><summary>Meses com mais de um vínculo <span class="count">${d.multiplos}</span></summary>
+      <div class="dbody">
+        <p>Em ${d.multiplos} ${d.multiplos === 1 ? 'mês' : 'meses'} do período coberto você teve mais de uma fonte pagadora ao mesmo tempo. ${v.noPrazo.length ? `Só em ${v.acima.length} deles a soma chegou a passar do teto — ter dois vínculos não significa ter pago a mais.` : 'Em nenhum deles a soma gerou desconto a mais.'}</p>
+      </div>
+    </details>
+
+    <details><summary>Indicadores que o INSS marcou <span class="count">${d.indicadores.length}</span></summary>
+      <div class="dbody">
+        <p>Os códigos abaixo vêm do próprio extrato, com a descrição que o INSS deu a cada um. A maioria é informação, não pendência.</p>
+        <div class="vlist">${ind}</div>
+      </div>
+    </details>
+
+    <details><summary>O que ficou fora da conta <span class="count">${d.avisos.length}</span></summary>
+      <div class="dbody"><div class="vlist">${av}</div></div>
+    </details>
+  </section>`;
+}
+
+/* ---------- render ---------- */
+function render(key) {
+  const d = CEN[key];
+  const v = derivar(d);
+  document.getElementById('app').innerHTML = `
+    <header class="apphead">
+      <h1>Calculadora de Teto Previdenciário</h1>
+      <p class="privacy">Seu arquivo não sai do seu navegador: a leitura do PDF e o cálculo acontecem no seu próprio dispositivo, sem envio para nenhum servidor.</p>
+    </header>
+    ${veredito(d, v)}
+    ${funil(d, v)}
+    ${acoes(d, v)}
+    ${tabelaMeses(d, v)}
+    ${mapa(d, v)}
+    ${dadosBrutos(d, v)}
+    <footer>
+      <p><strong>Estimativa, não liquidação.</strong> O CNIS informa a remuneração, não o quanto cada fonte descontou. Os valores em reais são calculados pela tabela progressiva vigente e podem divergir do holerite. Confira cada mês antes de pedir.</p>
+      <p>Esta calculadora não presta assessoria jurídica nem contábil e não representa você perante a Receita Federal ou o INSS.</p>
+      <p>Cenário ${d.rotulo} · motor rodado em ${d.arquivo} com data de referência 01/12/2026 · cabeçalho do filiado substituído por dados fictícios.</p>
+    </footer>`;
+
+  document.querySelectorAll('[data-row]').forEach(b => b.addEventListener('click', () => {
+    const el = document.getElementById('det-' + b.dataset.row);
+    el.hidden = !el.hidden;
+    b.setAttribute('aria-expanded', String(!el.hidden));
+    b.textContent = el.hidden ? 'de onde veio' : 'fechar';
+  }));
+
+  const realce = document.getElementById('btn-realce');
+  if (realce) realce.addEventListener('click', () => {
+    const on = realce.dataset.on === '1';
+    document.querySelectorAll('#mapinner .mcell').forEach(c => {
+      c.style.opacity = (!on && !c.classList.contains('acimaNoPrazo')) ? '.22' : '';
+    });
+    realce.dataset.on = on ? '0' : '1';
+    realce.textContent = on ? `Realçar esses ${v.noPrazo.length} meses no mapa` : 'Mostrar todos os meses de novo';
+    if (!on) document.getElementById('mapinner').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+}
+
+document.querySelectorAll('[data-cen]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-cen]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  render(b.dataset.cen);
+  window.scrollTo({ top: 0 });
+}));
+
+render('A');
+</script>

@@ -30,6 +30,7 @@ describe('TelaDoResultado', () => {
     expect(secoes()).toEqual([
       'alerta',
       'hoje',
+      'funil',
       'acoes',
       'mapa',
       'ano',
@@ -37,6 +38,7 @@ describe('TelaDoResultado', () => {
       'mei',
       'indicadores',
       'avisos',
+      'extrato-lido',
       'rodape',
     ]);
   });
@@ -164,6 +166,6 @@ describe('TelaDoResultado', () => {
     });
     expect(screen.getByRole('heading', { name: /não foi possível avaliar/i })).toBeTruthy();
     expect(screen.getAllByText(/fora do período coberto/i).length).toBeGreaterThan(0);
-    expect(secoes()).toEqual(['hoje', 'acoes', 'nao-avaliados', 'rodape']);
+    expect(secoes()).toEqual(['hoje', 'acoes', 'nao-avaliados', 'extrato-lido', 'rodape']);
   });
 });

@@ -1,5 +1,6 @@
 import type { ParseResult } from '@/lib/cnis';
 import type { Camada, ResultadoCompetencia, ResultadoTeto } from '@/lib/teto';
+import type { Acumulado } from '../veredito';
 
 /**
  * Fixtures compartilhadas da F3.
@@ -263,3 +264,26 @@ export const PARSE_GATILHOS: ParseResult = {
     { codigo: 'BLOCO_PULADO', pagina: 6, detalhe: '2 competências ilegíveis' },
   ],
 };
+
+/**
+ * `Acumulado` com tudo em zero, para os testes de componente nomearem só o campo que
+ * importa àquele caso. Sem ele cada `render` repetiria onze campos, e um campo novo em
+ * `Acumulado` quebraria dezenas de testes em vez de um arquivo.
+ */
+export function acumulado(parcial: Partial<Acumulado> = {}): Acumulado {
+  return {
+    totalAPedirCentavos: 0,
+    mesesAPedir: 0,
+    totalPrescritoCentavos: 0,
+    mesesPrescritos: 0,
+    mesesUrgentes: 0,
+    competenciasDivergentes: [],
+    mesesAvaliados: 0,
+    mesesAcimaDoTeto: 0,
+    mesesSemPedido: 0,
+    mesesReconferir: 0,
+    competenciasAPedir: [],
+    prazoMaisCurto: undefined,
+    ...parcial,
+  };
+}

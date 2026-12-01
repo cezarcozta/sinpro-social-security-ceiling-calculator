@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataReferenciaLocal } from './data';
+import { dataLegivel, dataReferenciaLocal } from './data';
 
 describe('dataReferenciaLocal', () => {
   it('usa a data local, não a UTC', () => {
@@ -10,5 +10,16 @@ describe('dataReferenciaLocal', () => {
 
   it('preenche mês e dia com zero à esquerda', () => {
     expect(dataReferenciaLocal(new Date(2026, 0, 5, 9, 0))).toBe('2026-01-05');
+  });
+});
+
+describe('dataLegivel', () => {
+  it('converte AAAA-MM-DD em DD/MM/AAAA', () => {
+    expect(dataLegivel('2027-01-20')).toBe('20/01/2027');
+  });
+
+  it('não passa por Date, para não deslocar o dia por fuso', () => {
+    expect(dataLegivel('2026-12-20')).toBe('20/12/2026');
+    expect(dataLegivel('2026-01-01')).toBe('01/01/2026');
   });
 });

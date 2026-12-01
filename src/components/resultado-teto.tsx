@@ -12,6 +12,8 @@ import { Acoes } from './acoes';
 import { AcordeaoAvisos, AlertaDeAvisos } from './bloco-avisos';
 import { BlocoIndicadores } from './bloco-indicadores';
 import { BlocoMei } from './bloco-mei';
+import { ExtratoLido } from './extrato-lido';
+import { Funil } from './funil';
 import { Hoje } from './hoje';
 import { MapaTeto } from './mapa-teto';
 import { MesesNaoAvaliados } from './meses-nao-avaliados';
@@ -93,8 +95,16 @@ export function TelaDoResultado({
       )}
 
       <div data-secao="hoje">
-        <Hoje sangria={sangria} competencia={competenciaDaSangria} />
+        <Hoje sangria={sangria} acumulado={acumulado} competencia={competenciaDaSangria} />
       </div>
+
+      {/* Entre o veredito e as ações: a manchete dá o número, o funil diz de onde ele veio,
+          e só então a página pede uma decisão. */}
+      {acumulado.mesesAcimaDoTeto > 0 && (
+        <div data-secao="funil">
+          <Funil acumulado={acumulado} />
+        </div>
+      )}
 
       <div data-secao="acoes">
         <Acoes
@@ -174,6 +184,12 @@ export function TelaDoResultado({
           <AcordeaoAvisos avisos={avisos} id="avisos" aberto={todosAbertos} />
         </div>
       )}
+
+      {/* Depois dos avisos e antes do rodapé: quem chegou até aqui está conferindo, e é
+          aqui que ele descobre se subiu o extrato certo. */}
+      <div data-secao="extrato-lido">
+        <ExtratoLido extrato={parse.extrato} aberto={todosAbertos} />
+      </div>
 
       <div data-secao="rodape" className="flex flex-col gap-4">
         <Rodape />
