@@ -26,7 +26,7 @@ que ser renovada ao fim do período indicado ou ao fim do exercício, ou cancela
 for rescindido.
 
 2) *Recuperação (olha para trás).* É PER/DCOMP Web no e-CAC, tipo de crédito "Contribuição
-Previdenciária Indevida ou a Mais". Na aba Justificativa do Pedido, "Contribuição acima do
+Previdenciária Indevida ou a Maior". Na aba Justificativa do Pedido, "Contribuição acima do
 limite máximo (todas as categorias de segurados)" é uma das opções já listadas pela Receita.
 O roteiro oficial da Receita (versão 28/07/2026) diz que *não é possível informar mais de uma
 competência no mesmo PER/DCOMP* — então 5 anos de crédito podem virar até 60 pedidos
