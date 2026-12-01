@@ -19,6 +19,18 @@ const RUIDO_EXATO = new Set([
   'Relações Previdenciárias',
 ]);
 
+/**
+ * O cabeçalho da tabela de vínculos vem em DUAS linhas, e só a de baixo começa com `Seq.`.
+ * Estes são os fragmentos da de cima. Sem reconhecê-los, quando a página anterior termina
+ * logo depois de uma linha de vínculo o parser está em `continuacao-vinculo`, a célula
+ * `Tipo Filiado no` cai na coluna do tipo, e o vínculo é descartado com o tipo
+ * `"Empregado ou Agente Público Tipo Filiado no"` — quatro vínculos perdidos num extrato real.
+ *
+ * Fragmento que o INSS criar e não estiver aqui continua caindo em `dados`: o vínculo se
+ * perde **com aviso**, como hoje, em vez de em silêncio. É falhar aberto.
+ */
+const FRAGMENTOS_CABECALHO: ReadonlySet<string> = new Set(['Matrícula do', 'Tipo Filiado no']);
+
 /** Seções que encerram a varredura de vínculos. */
 const FIM = new Set(['Valores Consolidados por Ano Civil', 'Legenda de Indicadores']);
 
@@ -50,6 +62,13 @@ export function classificar(linha: Row): TipoLinha {
   if (primeiro === 'Seq.') return 'cabecalho-vinculo';
   if (FIM.has(texto)) return 'fim';
   if (ROTULOS_SECAO.has(texto)) return 'rotulo-secao';
+  // Por conjunto, item a item — nunca pelo texto concatenado: a ordem em x dos fragmentos
+  // muda entre os extratos do Meu INSS.
+  // `length > 0` não é defensividade: `[].every()` é verdadeiro, e sem isso a linha vazia
+  // viraria ruído — um teste já existente cobra que ela continue sendo `dados`.
+  if (linha.items.length > 0 && linha.items.every((item) => FRAGMENTOS_CABECALHO.has(item.str))) {
+    return 'ignorar';
+  }
   return 'dados';
 }
 

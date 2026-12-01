@@ -49,7 +49,22 @@ describe('classificar', () => {
 
   it('trata qualquer outra linha como dados', () => {
     expect(classificar(linhaDe([[55, '03/2017'], [148, '366,67']]))).toBe('dados');
-    expect(classificar(linhaDe([[474, 'Matrícula do'], [566, 'Tipo Filiado no']]))).toBe('dados');
+  });
+
+  it.each([
+    ['ordem do extrato completo', [[488, 'Matrícula do'], [406, 'Tipo Filiado no']]],
+    ['ordem do extrato de vínculos', [[406, 'Tipo Filiado no'], [488, 'Matrícula do']]],
+    ['fragmento sozinho', [[406, 'Tipo Filiado no']]],
+  ])('trata a meia-linha do cabeçalho de vínculos como ruído (%s)', (_nome, pares) => {
+    expect(classificar(linhaDe(pares as Array<[number, string]>))).toBe('ignorar');
+  });
+
+  it('uma linha que mistura fragmento e dado continua sendo dado', () => {
+    expect(classificar(linhaDe([[406, 'Tipo Filiado no'], [650, '01/2020']]))).toBe('dados');
+  });
+
+  it('fragmento de cabeçalho desconhecido continua sendo dado, para falhar aberto', () => {
+    expect(classificar(linhaDe([[406, 'Rótulo Novo Do INSS']]))).toBe('dados');
   });
 });
 

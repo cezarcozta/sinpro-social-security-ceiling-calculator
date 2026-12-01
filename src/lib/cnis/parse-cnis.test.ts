@@ -421,6 +421,38 @@ describe('montarExtrato — tabela que continua sem repetir o cabeçalho de colu
   });
 });
 
+describe('montarExtrato — cabeçalho de vínculos partido na quebra de página', () => {
+  it('não engole o cabeçalho da página seguinte como tipo do vínculo anterior', () => {
+    // A página 1 termina EXATAMENTE na linha do vínculo: é o que deixa o parser em
+    // `continuacao-vinculo` quando a página 2 começa. Dar uma tabela ao vínculo 1 aqui
+    // faria o estado sair de continuação e o defeito não apareceria.
+    const pagina1 = extratoSintetico([
+      CABECALHO_VINCULO,
+      [214, [[42, '1'], [67, '123.45678.90-1'], [139, '12.345.678/0001-95'], [287, 'COLEGIO ALFA'],
+             [554, 'Empregado ou Agente'], [651, '01/2020'], [702, '05/2020'], [765, '05/2020']]],
+      [223, [[585, 'Público']]],
+    ]);
+    const pagina2 = extratoSintetico(
+      [
+        [252, [[488, 'Matrícula do'], [406, 'Tipo Filiado no']]],
+        CABECALHO_VINCULO,
+        [272, [[42, '2'], [67, '123.45678.90-1'], [139, '11.222.333/0001-81'], [287, 'COLEGIO BETA'],
+               [554, 'Empregado ou Agente Público'], [651, '06/2020'], [702, '12/2020'], [765, '12/2020']]],
+        [312, [[54, 'Remunerações']]],
+        CABECALHO_CLT_TABELA(328),
+        [343, [[43, '06/2020'], [131, '7.000,00']]],
+      ],
+      2,
+    ).filter((i) => i.str !== MARCA);
+
+    const { extrato: e, warnings: w } = montarExtrato([...pagina1, ...pagina2]);
+
+    expect(e.vinculos.map((v) => v.seq)).toEqual([1, 2]);
+    expect(e.vinculos[0].tipoFiliado).toBe(TIPO_FILIADO_CLT);
+    expect(w.filter((a) => a.codigo === 'LAYOUT_DESCONHECIDO')).toEqual([]);
+  });
+});
+
 describe('montarExtrato — bloco pulado', () => {
   it('diz quantas competências ficaram de fora quando o vínculo não pôde ser lido', () => {
     // Linha de vínculo sem seq: o vínculo é pulado, e com ele a tabela inteira. O aviso de
