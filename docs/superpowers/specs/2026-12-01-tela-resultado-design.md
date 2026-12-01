@@ -55,10 +55,14 @@ clique, **de onde** veio o excesso.
 - **O portão de conferência continua no documento, não no número** (decisão da F3): a carta ao
   RH só sai de mês conferido. O redesenho não pode remover a marcação por mês.
 - **Extratos reais ficam fora do git.** Entra no repositório uma **camada de texto anonimizada**
-  do extrato de 21 vínculos (nome, CPF, NIT, CNPJ anonimizados e datas deslocadas, como foi
-  feito na F1), porque sem ela nada no repositório prova os dois números que definem sucesso:
-  5 vínculos recuperados e 29 avisos virando 12. Decisão de Cesar em 01/12/2026. O PDF em si
-  continua fora, e as guardas sobre PDFs reais seguem sob `skipIf`.
+  do extrato de 21 vínculos, porque sem ela nada no repositório prova os dois números que
+  definem sucesso: 5 vínculos recuperados e 29 avisos virando 12. Decisão de Cesar em
+  01/12/2026. O PDF em si continua fora, e as guardas sobre PDFs reais seguem sob `skipIf`.
+  **Sem deslocamento de datas nesta fixture** (segunda decisão de Cesar, no mesmo dia): o
+  deslocamento de 10 anos usado na F1 joga as competências para fora da janela 2021–2026 e a
+  fixture deixa de exercitar mapa, filtro e dinheiro. Ficam reais, portanto, as competências e
+  os valores de remuneração; nome, CPF, NIT, CNPJ, matrícula, códigos e a data de nascimento
+  são fictícios.
 - A tela já é responsiva e tem folha de impressão (`conferencia.tsx`). Ambas precisam
   continuar funcionando.
 
@@ -143,7 +147,7 @@ Os quatro sem nada a pedir têm **uma fonte pagadora só**: ela já descontou at
 Hoje nada explica a diferença. **As 425 competências fora do período são o maior número da
 página** e precisam aparecer (§6.6).
 
-### 5.2 Linha de benefício (1 vínculo, 31 competências)
+### 5.2 Linha de benefício (1 vínculo, 23 competências)
 
 O CNIS lista benefícios na mesma tabela dos vínculos:
 
@@ -153,7 +157,9 @@ O CNIS lista benefícios na mesma tabela dos vínculos:
 
 As colunas não correspondem às de um vínculo de trabalho: `Origem do Vínculo` traz
 `Benefício`, e onde estaria o tipo de filiado está a espécie do benefício. O parser lê
-`tipoFiliado: ""`, emite `LAYOUT_DESCONHECIDO` e `BLOCO_PULADO` com 31 competências.
+`tipoFiliado: ""`, emite `LAYOUT_DESCONHECIDO` e `BLOCO_PULADO` com 31 competências. (Medido de novo depois do
+conserto da §5.1: são **23**. As 31 vinham do parser antigo, que atribuía errado as linhas na
+quebra de página.)
 
 **Decisão (minha, com a razão):** benefício **não entra no cálculo do teto**, e isso não é uma
 limitação a consertar — é a regra certa. Benefício previdenciário não é salário de

@@ -28,6 +28,10 @@ const RUIDO_EXATO = new Set([
  *
  * Fragmento que o INSS criar e não estiver aqui continua caindo em `dados`: o vínculo se
  * perde **com aviso**, como hoje, em vez de em silêncio. É falhar aberto.
+ *
+ * A comparação é de conjunto sobre a linha INTEIRA. Um fragmento NOVO nessa mesma linha física
+ * reabre a perda dos vínculos de fim de página — ruidosamente, que é o custo aceito na §4.3 do
+ * design, onde o lookahead e a lista de rótulos proibidos foram considerados e descartados.
  */
 const FRAGMENTOS_CABECALHO: ReadonlySet<string> = new Set(['Matrícula do', 'Tipo Filiado no']);
 

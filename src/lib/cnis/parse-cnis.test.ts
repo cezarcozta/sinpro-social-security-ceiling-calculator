@@ -459,13 +459,21 @@ describe('montarExtrato — cabeçalho de vínculos partido na quebra de página
  * contribuição: quem se aposenta e volta a trabalhar contribui sobre o trabalho. A exclusão
  * é a regra certa — o que precisava mudar é que ela saía como "não soubemos ler".
  */
+/**
+ * O benefício tem cabeçalho PRÓPRIO, medido no extrato real: `NB` e `Espécie` no lugar de
+ * `Código Emp.` e `Tipo Filiado no Vínculo`. Usar o cabeçalho de vínculo aqui faria o teste
+ * passar por um caminho que o extrato real nunca toma.
+ */
+const CABECALHO_BENEFICIO = (y: number): [number, Celula[]] => [
+  y,
+  [[35, 'Seq.'], [87, 'NIT'], [172, 'NB'], [252, 'Origem do Vínculo'], [436, 'Espécie'],
+   [552, 'Data Início'], [616, 'Data Fim'], [719, 'Situação']],
+];
 const linhaBeneficio = (y: number, origem = 'Benefício'): [number, Celula[]] => [
   y,
-  [[42, '21'], [67, '123.45678.90-1'], [139, '1880866371'], [287, origem],
-   [554, '42 - APOSENTADORIA POR TEMPO DE CONTRIBUICAO'], [651, '17/06/2019'], [702, '0 - ATIVO']],
+  [[40, '21'], [63, '123.45678.90-1'], [153, '1880866371'], [275, origem],
+   [378, '42 - APOSENTADORIA POR TEMPO DE CONTRIBUICAO'], [553, '17/06/2019'], [720, '0 - ATIVO']],
 ];
-/** `CABECALHO_VINCULO` tem y fixo; um segundo cabeçalho na mesma página precisa de outro. */
-const cabecalhoVinculo = (y: number): [number, Celula[]] => [y, CABECALHO_VINCULO[1]];
 
 describe('montarExtrato — linha de benefício', () => {
   it('exclui o benefício do cálculo e diz que é um benefício', () => {
@@ -476,7 +484,7 @@ describe('montarExtrato — linha de benefício', () => {
         [251, [[54, 'Contribuições']]],
         cabecalhoProprio(267),
         [290, [[43, '01/2022'], [120, '15/02/2022'], [200, '55,00'], [300, '1.100,00']]],
-        cabecalhoVinculo(330),
+        CABECALHO_BENEFICIO(330),
         linhaBeneficio(350),
         [400, [[54, 'Remunerações']]],
         CABECALHO_CLT_TABELA(420),
@@ -486,16 +494,19 @@ describe('montarExtrato — linha de benefício', () => {
     expect(e.vinculos.map((v) => v.seq)).toEqual([1]);
     expect(w.map((a) => a.codigo)).toEqual(['BENEFICIO_IGNORADO']);
     expect(w[0].detalhe).toContain('1 competência');
+    expect(w[0].detalhe).toContain('APOSENTADORIA');
   });
 
   it('benefício sozinho ainda emite NENHUM_VINCULO', () => {
-    const { warnings: w } = montarExtrato(extratoSintetico([CABECALHO_VINCULO, linhaBeneficio(214)]));
+    const { warnings: w } = montarExtrato(
+      extratoSintetico([CABECALHO_BENEFICIO(200), linhaBeneficio(214)]),
+    );
     expect(w.map((a) => a.codigo)).toEqual(['BENEFICIO_IGNORADO', 'NENHUM_VINCULO']);
   });
 
   it('grafia diferente de Benefício não é reconhecida, e isso vira aviso', () => {
     const { warnings: w } = montarExtrato(
-      extratoSintetico([CABECALHO_VINCULO, linhaBeneficio(214, 'BENEFICIOS')]),
+      extratoSintetico([CABECALHO_BENEFICIO(200), linhaBeneficio(214, 'BENEFICIOS')]),
     );
     expect(w.map((a) => a.codigo)).toContain('LAYOUT_DESCONHECIDO');
   });
@@ -797,5 +808,16 @@ describe('montarExtrato sobre o extrato de 21 vínculos', () => {
 
   it('nenhum tipo de filiado carrega fragmento de cabeçalho', () => {
     for (const v of grande.vinculos) expect(v.tipoFiliado).not.toContain('Tipo Filiado no');
+  });
+
+  it('o aviso do benefício diz QUAL benefício é', () => {
+    // A linha de benefício tem cabeçalho próprio, com `Espécie` onde o vínculo de trabalho
+    // tem `Tipo Filiado no Vínculo`. Lendo o campo errado, a tela mostrava aspas vazias.
+    const beneficio = avisosGrande.find((a) => a.codigo === 'BENEFICIO_IGNORADO');
+    expect(beneficio?.detalhe).toContain('APOSENTADORIA');
+  });
+
+  it('o total de avisos é o que a §3 da spec diz que a fixture existe para provar', () => {
+    expect(avisosGrande).toHaveLength(11);
   });
 });

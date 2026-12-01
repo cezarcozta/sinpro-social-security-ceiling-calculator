@@ -268,7 +268,14 @@ export function montarExtrato(itens: TextItem[]): ParseResult {
       // "excluímos de propósito" de "não soubemos ler". Comparação exata: grafia diferente
       // cai no caminho de baixo, que avisa — falhar aberto.
       if (celulas['Origem do Vínculo'] === ORIGEM_BENEFICIO) {
-        beneficio = { seq: novo.seq, especie: novo.tipoFiliado, pagina: linha.page };
+        // A linha de benefício tem cabeçalho PRÓPRIO: `NB` e `Espécie` onde o vínculo de
+        // trabalho tem `Código Emp.` e `Tipo Filiado no Vínculo`. Ler o tipo de filiado aqui
+        // dava string vazia, e a tela mostrava aspas vazias ao professor.
+        beneficio = {
+          seq: novo.seq,
+          especie: celulas['Espécie'] || novo.tipoFiliado || 'espécie não identificada',
+          pagina: linha.page,
+        };
         vinculo = null;
         estado = { nome: 'pulando' };
         continue;
