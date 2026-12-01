@@ -93,7 +93,7 @@ export function TelaDoResultado({
       )}
 
       <div data-secao="hoje">
-        <Hoje sangria={sangria} competencia={competenciaDaSangria} />
+        <Hoje sangria={sangria} acumulado={acumulado} competencia={competenciaDaSangria} />
       </div>
 
       <div data-secao="acoes">

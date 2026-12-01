@@ -1,41 +1,82 @@
 import type { ReactNode } from 'react';
 import type { ResultadoCompetencia } from '@/lib/teto';
-import type { Sangria } from '@/lib/apresentacao/veredito';
+import type { Acumulado, Sangria } from '@/lib/apresentacao/veredito';
 import { Dinheiro } from './dinheiro';
 
 /**
- * HOJE: o veredito do último mês do extrato, no topo da página.
+ * HOJE: o veredito no topo da página.
  *
- * Os cinco casos são os de `Sangria`, e cada um tem texto próprio porque dizer "não passou do
- * teto" quando nada pôde ser avaliado, ou quando o professor marcou o mês como divergente,
- * seria afirmar o que não sabemos.
+ * A manchete é comandada pelo **dinheiro**, não pela janela de 12 meses — e essa é a
+ * correção do defeito que a tela carregava em dois lugares ao mesmo tempo:
+ *
+ * - um extrato cujo último mês não excedeu, mas que tem seis meses pedíveis, dizia "passou
+ *   do teto recentemente" e escondia os R$ 190,90 e os seis meses que o professor veio
+ *   buscar;
+ * - um extrato com 29 meses acima do teto e nada a pedir dizia **"não encontramos mês acima
+ *   do teto"**, que é o oposto do que aconteceu. `sangria.tipo === 'nenhuma'` nunca
+ *   significou isso: significa só que nada aconteceu nos últimos 12 meses.
+ *
+ * Daí a precedência de `tituloDe`, em vez da cadeia de ternários sobre `sangria.tipo`.
  *
  * O risco número um desta tela continua sendo o professor achar que a carta ao RH devolve o
  * passado: a frase que diz o contrário é anti-objetivo da §2 do design e não pode sair daqui.
  */
+
+/** Pluralização de "mês", que aparece em cinco frases diferentes deste arquivo. */
+const meses = (n: number): string => (n === 1 ? '1 mês' : `${n} meses`);
+
+/**
+ * Qual dos seis vereditos a tela dá. A primeira condição que casar vence, e a ordem é o
+ * requisito: o que não pôde ser avaliado vem antes do que está sangrando, que vem antes do
+ * que o professor negou, que vem antes do dinheiro parado.
+ */
+type Caso = 'nadaAvaliado' | 'ativa' | 'divergente' | 'aPedir' | 'semPedido' | 'limpo';
+
+export function casoDe(sangria: Sangria, acumulado: Acumulado): Caso {
+  if (sangria.tipo === 'nadaAvaliado') return 'nadaAvaliado';
+  if (sangria.tipo === 'ativa') return 'ativa';
+  if (sangria.tipo === 'divergente') return 'divergente';
+  if (acumulado.mesesAPedir > 0) return 'aPedir';
+  if (acumulado.mesesAcimaDoTeto > 0) return 'semPedido';
+  return 'limpo';
+}
+
+function tituloDe(caso: Caso, acumulado: Acumulado): string {
+  switch (caso) {
+    case 'nadaAvaliado':
+      return 'Não foi possível avaliar seu extrato';
+    case 'ativa':
+      return 'Você está pagando INSS a mais';
+    case 'divergente':
+      return 'Você marcou este mês como divergente';
+    case 'aPedir':
+      return `Você passou do teto em ${meses(acumulado.mesesAPedir)} que ainda dá para pedir de volta`;
+    case 'semPedido':
+      return 'Nada a pedir de volta — e isso não é erro de leitura';
+    case 'limpo':
+      return 'Não encontramos mês acima do teto';
+  }
+}
+
 export function Hoje({
   sangria,
+  acumulado,
   competencia,
 }: {
   sangria: Sangria;
+  acumulado: Acumulado;
   /** A competência da sangria, quando há; traz a base excedente exata. */
   competencia: ResultadoCompetencia | undefined;
 }): ReactNode {
+  const caso = casoDe(sangria, acumulado);
+
   return (
     <section aria-labelledby="titulo-hoje" className="rounded-lg border border-neutral-400 p-4 sm:p-5">
       <h2 id="titulo-hoje" className="text-xl font-semibold">
-        {sangria.tipo === 'ativa'
-          ? 'Você está pagando INSS a mais'
-          : sangria.tipo === 'recente'
-            ? 'Você passou do teto recentemente'
-            : sangria.tipo === 'divergente'
-              ? 'Você marcou este mês como divergente'
-              : sangria.tipo === 'nenhuma'
-                ? 'Não encontramos mês acima do teto'
-                : 'Não foi possível avaliar seu extrato'}
+        {tituloDe(caso, acumulado)}
       </h2>
 
-      {sangria.tipo === 'ativa' && (
+      {caso === 'ativa' && sangria.tipo === 'ativa' && (
         <>
           <p className="mt-2 text-base">
             No último mês do seu extrato ({sangria.competencia}), a soma dos seus vínculos
@@ -74,15 +115,7 @@ export function Hoje({
         </>
       )}
 
-      {sangria.tipo === 'recente' && (
-        <p className="mt-2 text-base">
-          No último mês do seu extrato ({sangria.competencia}) você não passou do teto, mas
-          passou em algum mês do último ano. Confira os meses abaixo antes de concluir qualquer
-          coisa sobre a sua situação de hoje.
-        </p>
-      )}
-
-      {sangria.tipo === 'divergente' && (
+      {caso === 'divergente' && sangria.tipo === 'divergente' && (
         <p className="mt-2 text-base">
           Você disse que a nossa leitura de {sangria.competencia} não bate com o seu extrato,
           então não vamos afirmar nada sobre esse mês. Abrindo o mês abaixo você recebe um texto
@@ -90,14 +123,73 @@ export function Hoje({
         </p>
       )}
 
-      {sangria.tipo === 'nenhuma' && (
+      {caso === 'aPedir' && (
+        <>
+          <p className="mt-2 text-base">
+            Nesses meses duas fontes pagadoras descontaram INSS sem saber uma da outra, e a
+            soma passou do teto. A estimativa do que dá para pedir de volta é:
+          </p>
+          <p className="mt-2 text-2xl">
+            <Dinheiro
+              centavos={acumulado.totalAPedirCentavos}
+              natureza="estimado"
+              elegibilidade="noPrazo"
+            />
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2" aria-label="Meses com valor a pedir">
+            {acumulado.competenciasAPedir.map((mes) => (
+              <li
+                key={mes}
+                className="rounded border border-neutral-500 px-2 py-1 text-base tabular-nums"
+              >
+                {mes}
+              </li>
+            ))}
+          </ul>
+          {sangria.tipo === 'recente' || sangria.tipo === 'nenhuma' ? (
+            <p className="mt-3 text-base">
+              {sangria.tipo === 'recente'
+                ? `No último mês do seu extrato (${sangria.competencia}) você não passou do teto, então não há desconto em curso para interromper hoje.`
+                : 'Nos últimos 12 meses do seu extrato não houve desconto a mais, então não há nada em curso para interromper hoje.'}{' '}
+              <strong>
+                O que existe é passado, e passado se pede de volta na Receita — não se resolve
+                com declaração ao RH.
+              </strong>
+            </p>
+          ) : null}
+        </>
+      )}
+
+      {caso === 'semPedido' && (
+        <>
+          <p className="mt-2 text-base">
+            Em {meses(acumulado.mesesAcimaDoTeto)} dos {acumulado.mesesAvaliados} avaliados a
+            soma dos seus salários passou do teto do INSS. Em nenhum deles houve desconto a
+            mais: o desconto já parou no teto, como deveria.
+          </p>
+          <p className="mt-3 text-base">
+            <strong>Passar do teto não é o problema.</strong> O problema é passar do teto com{' '}
+            <em>duas fontes pagadoras</em>, porque cada uma desconta sem saber da outra. Com
+            uma fonte só, ela desconta até o teto e para.
+          </p>
+          {acumulado.mesesReconferir > 0 && (
+            <p className="mt-3 text-base">
+              Fora isso, você marcou {meses(acumulado.mesesReconferir)} como divergentes da sua
+              leitura. Enquanto estiverem assim, eles não entram em nenhum total.
+            </p>
+          )}
+        </>
+      )}
+
+      {caso === 'limpo' && (
         <p className="mt-2 text-base">
-          Em nenhum mês avaliado a soma dos seus vínculos passou do teto do INSS. Vale conferir
-          mês a mês de todo modo: a leitura do extrato é automática e pode falhar.
+          Em nenhum dos {acumulado.mesesAvaliados} meses avaliados a soma dos seus vínculos
+          passou do teto do INSS. Vale conferir mês a mês de todo modo: a leitura do extrato é
+          automática e pode falhar.
         </p>
       )}
 
-      {sangria.tipo === 'nadaAvaliado' && (
+      {caso === 'nadaAvaliado' && (
         <p className="mt-2 text-base">
           Nenhum mês do seu extrato pôde ser avaliado — ou ele não traz competências, ou todas
           estão fora do período que esta calculadora cobre (2021 a 2026).
