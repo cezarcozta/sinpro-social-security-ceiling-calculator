@@ -12,6 +12,7 @@ import { Acoes } from './acoes';
 import { AcordeaoAvisos, AlertaDeAvisos } from './bloco-avisos';
 import { BlocoIndicadores } from './bloco-indicadores';
 import { BlocoMei } from './bloco-mei';
+import { ExtratoLido } from './extrato-lido';
 import { Funil } from './funil';
 import { Hoje } from './hoje';
 import { MapaTeto } from './mapa-teto';
@@ -183,6 +184,12 @@ export function TelaDoResultado({
           <AcordeaoAvisos avisos={avisos} id="avisos" aberto={todosAbertos} />
         </div>
       )}
+
+      {/* Depois dos avisos e antes do rodapé: quem chegou até aqui está conferindo, e é
+          aqui que ele descobre se subiu o extrato certo. */}
+      <div data-secao="extrato-lido">
+        <ExtratoLido extrato={parse.extrato} aberto={todosAbertos} />
+      </div>
 
       <div data-secao="rodape" className="flex flex-col gap-4">
         <Rodape />
