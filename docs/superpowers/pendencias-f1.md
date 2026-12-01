@@ -324,3 +324,113 @@ código` repetidos mês a mês.
   layout diferente, que é o mesmo risco de validação que a F1 registrou.
 - **`PSC-MEN-SM`, `IREC-LC123-SUP`, `PREM-EXT` e `IRE-INSS` estão classificados como aviso
   mas não são interpretados** pelo motor. Continuam valendo as pendências da F2 sobre eles.
+
+## Pesquisa de mercado e processo (01/12/2026)
+
+Fora de ciclo, antes de abrir a F4. Os achados e os trechos literais da IN RFB 2.110/2022, do
+Anexo VIII e do roteiro do PER/DCOMP Web estão em
+`docs/superpowers/pesquisa-2026-12-01-mercado-processo-anexo-viii.md`. Aqui ficam só as
+decisões e as pendências que ela criou.
+
+### Decidido
+
+- **O público deixou de ser "professores do Sinpro-ABC".** Passa a ser qualquer pessoa com mais
+  de uma fonte pagadora somando acima do teto. Profissionais da saúde entram explicitamente
+  (enfermeiro, médico com plantão e consultório). O requisito nunca foi a profissão; era a
+  concomitância. Custo: texto de tela, que hoje fala "professor", e a §9 dos disclaimers. O
+  motor não muda.
+- **O campo DESTINATÁRIO entra na F4.** Revisa a decisão de 26/11/2026. "Nenhum destinatário"
+  era sobre não encaminhar o usuário a sindicato, contador ou advogado; o destinatário do Anexo
+  VIII é outra coisa — é o empregador que recebe a declaração, exigido pelo art. 36, § 1º, III.
+  Sem ele o documento não cumpre a norma.
+- **Dois avisos novos, obrigatórios na tela.** (1) **Estimativa**: o CNIS não traz o valor
+  descontado, só a remuneração; o número é calculado, e o PER/DCOMP pede o valor real do
+  holerite por fonte pagadora. (2) **Validade**: pelo art. 36, § 2º, a declaração vence ao fim
+  do período indicado nela ou ao fim do exercício, o que vier primeiro, e deve ser cancelada se
+  o vínculo for rescindido. Declaração esquecida gera desconto a menos, logo débito.
+
+### Abertas
+
+### Teste dos três extratos do Meu INSS (01/12/2026)
+
+O Cesar baixou os três tipos e passou cada um pelo parser. Arquivos na raiz, cobertos pelo
+`*.pdf` do `.gitignore`: `extrato-vinc-exemplo.pdf`, `extrato-remune-exemplo.pdf`,
+`extrato-civil-exemplo.pdf`. São extratos reais — nunca commitar, e não copiar valores para
+documento nenhum.
+
+Os três saem do mesmo gerador (iText), todos paisagem 842x595 com `/Rotate 90`. **A diferença
+entre eles é o tipo de relatório, não a época do layout.** Fica registrada aqui uma correção:
+chegou a ser escrito que o parser tinha sido construído sobre um extrato de 2016 — está errado,
+a data veio da fixture, cujas datas são deslocadas para anonimizar. O extrato real de origem é
+de 18/11/2026, e é o próprio `extrato-remune-exemplo.pdf`.
+
+| extrato | páginas | cabeçalhos de vínculo | resultado |
+|---|---|---|---|
+| Relações Previdenciárias (`vinc`) | 1 | 1 para 5 vínculos | 0 vínculos, 1 aviso enganoso |
+| Relações Previdenciárias e Remunerações (`remune`) | 5 | 5, um por vínculo | **5 vínculos, 82 competências, 0 avisos** |
+| Extrato Ano Civil (`civil`) | 14 | 0 | **0 vínculos, 0 avisos — silêncio** |
+
+**O extrato que importa passa limpo.** O "com Remunerações" usa um cabeçalho por vínculo com a
+tabela de remunerações embaixo, que é o que a F1 assume; naturezas corretas (CLT, CI próprio, CI
+prestador). Não há reescrita de parser antes da F4. Ressalva: esse arquivo é a fonte da fixture,
+então não é teste independente — prova que o layout continua valendo, não que o parser
+generaliza.
+
+**`civil` falha pior que `vinc`.** Classificando as linhas: o Ano Civil não tem **nenhum**
+cabeçalho `Seq. | NIT | Código Emp.`, a máquina de estados nunca sai de `inicio`, e as 258
+linhas de dados caem no vazio sem que ninguém reclame. Catorze páginas cheias de dados e a tela
+diz "nada para avaliar", sem motivo. É o oposto de "falhar aberto". O `vinc` ao menos avisa —
+avisa a coisa errada: um cabeçalho e 18 linhas de dados, com os cinco vínculos virando
+continuação do primeiro, e os cinco tipos de filiado concatenados numa string que não bate com
+nada. A concatenação existe por um motivo legítimo ("Empregado ou Agente" + "Público" em duas
+linhas), mas a máquina só sai de `continuacao-vinculo` em cabeçalho de tabela, rótulo de seção,
+novo cabeçalho de vínculo ou fim — e o `vinc` não tem nenhum dos quatro.
+
+**O Ano Civil não é lixo.** Tem uma tabela "Valores por Competência" com as colunas
+`Competência | Apurada | Bloqueado | Consolidado | Valor | Valor Cedido | Darf | Consolidado |
+Mínimo | Indicadores`, e abaixo "Remuneração Apurada" e "Remuneração Bloqueada" quebradas por
+`Competência | Fonte da Informação | Empregador | Tipo de Filiado no Vínculo`. Cobre de 11/2019,
+o que engloba toda a janela de 2021 a 2026, num formato mais plano que o extrato principal.
+**Mas não fecha a lacuna do valor descontado:** nas linhas de vínculo CLT as colunas de
+contribuição vêm zeradas; só se preenchem onde houve recolhimento próprio (GPS/DARF). Para o
+CLT o valor descontado continua só no holerite, o que mantém de pé o aviso de estimativa e a
+pergunta 3 ao advogado.
+
+**Ciclo curto, feito no branch `f1-tipos-de-extrato` (01/12/2026):**
+
+1. **Reconhecer o tipo do extrato e dizer qual baixar — feito.** O tipo sai do título que o
+   documento imprime, não da falta de dado: `EXTRATO_ANO_CIVIL` quando há "Extrato Ano Civil",
+   `EXTRATO_SEM_REMUNERACOES` quando há "Relações Previdenciárias" sem "Extrato Previdenciário"
+   (o completo imprime os dois). Os dois erros carregam a mesma instrução — baixar "Relações
+   Previdenciárias e Remunerações" — e `upload-cnis.tsx` já mostra `erro.message` direto na tela.
+2. **Nunca terminar em silêncio — feito.** `NENHUM_VINCULO` quando nenhum vínculo foi lido e
+   `NENHUMA_COMPETENCIA` quando há vínculos sem nenhum mês. O `Record` exaustivo de
+   `apresentacao/avisos.ts` obrigou os dois a ganhar frase de tela antes de compilar.
+3. **(Maior, adiável) Ler o Ano Civil de verdade**, como entrada alternativa. Depois da F4.
+
+Verificado nos três PDFs reais: `vinc` e `civil` recusados com a instrução certa, `remune` com
+5 vínculos, 82 competências e zero avisos. 327 testes, `tsc`, `eslint` e `build` limpos.
+
+Dois achados de brinde, consertados no mesmo branch:
+
+- **O smoke test do PDF real estava pulando em silêncio** desde o rename dos extratos:
+  `text-layer.test.ts` apontava para `extrato-exemplo.pdf`, que não existe mais. `describe.skipIf`
+  não reclama de arquivo ausente — é o mesmo defeito que o ciclo conserta no parser, dentro do
+  próprio teste. Agora aponta para `extrato-remune-exemplo.pdf` e voltou a rodar.
+- **Guarda de regressão sobre os PDFs errados reais**, com o mesmo `skipIf`: `vinc` e `civil`
+  precisam ser recusados com a instrução de qual baixar.
+
+- **Art. 49, § 6º não conferido na cascata.** A remuneração do contribuinte individual soma para
+  o teto, mas **não** para enquadrar na tabela de faixas do art. 35. Se `cascata.ts` usa a soma
+  total para escolher a faixa da camada do CI, há erro de alíquota.
+- **Quatro perguntas de direito, enviadas a advogado** (texto em
+  `docs/perguntas-ao-advogado.md`): se o pedido do empregado depende de o empregador retificar
+  GFIP/DCTFWeb; por que o mercado vai por via judicial se a hipótese é opção pré-listada no
+  PER/DCOMP; se a Receita aceita retenção calculada em vez do valor do holerite; e qual modelo
+  de parceria não é captação à luz do Provimento 205/2021 e da norma da OAB-RJ. A terceira
+  decide se a ferramenta pode gerar o pedido ou só a estimativa.
+- **A declaração é por destinatário, não uma só.** A ordem de precedência muda conforme quem
+  recebe, e quem recebe não se lista a si mesmo. A F4 precisa resolver quantos documentos gera.
+- **Uma competência por PER/DCOMP.** Cinco anos de crédito podem virar até 60 pedidos separados.
+  É a dor real do usuário e o lugar onde software ganha de atendimento humano — candidato a
+  ciclo próprio depois da F4.

@@ -85,6 +85,16 @@ export const FRASES: Record<WarningCode | CodigoAvisoTeto, { frase: string; grav
         'Um trecho do extrato não pôde ser lido, e as competências dele ficaram fora da conta.',
       gravidade: 'alta',
     },
+    NENHUM_VINCULO: {
+      frase:
+        'Não encontramos nenhum vínculo de trabalho neste PDF. Confira se o arquivo é o extrato que lista os vínculos com as remunerações, baixado no Meu INSS.',
+      gravidade: 'alta',
+    },
+    NENHUMA_COMPETENCIA: {
+      frase:
+        'Os vínculos foram lidos, mas nenhum deles trouxe meses com valores. Confira se o extrato baixado é o que traz as remunerações mês a mês.',
+      gravidade: 'alta',
+    },
     DUPLICADA_DESCARTADA: {
       frase:
         'O mesmo mês apareceu repetido numa tabela de salário, e consideramos só a primeira linha — somar dobraria a remuneração do mês e inventaria crédito.',

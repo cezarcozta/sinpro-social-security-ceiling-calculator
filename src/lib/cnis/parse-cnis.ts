@@ -30,6 +30,17 @@ const PARECE_VALOR = /\d,\d{2}/;
 /** Célula que tem só códigos de indicador, como "PSC-MEN-SM-EC103," ou "IREC-LC123, IREC-MEI". */
 const SO_INDICADORES = /^[A-Z][A-Z0-9-]*(,\s*[A-Z][A-Z0-9-]*)*,?$/;
 const MARCA_CNIS = 'CNIS - Cadastro Nacional de Informações Sociais';
+/**
+ * Os três extratos do Meu INSS se identificam pelo título que imprimem, e é por aí que o
+ * tipo é reconhecido — não pela falta de dado. "Relações Previdenciárias e Remunerações",
+ * o único que serve, é o único que imprime "Extrato Previdenciário" junto de "Relações
+ * Previdenciárias"; o "Extrato Ano Civil" se anuncia pelo nome.
+ */
+const TITULO_EXTRATO = 'Extrato Previdenciário';
+const TITULO_RELACOES = 'Relações Previdenciárias';
+const TITULO_ANO_CIVIL = 'Extrato Ano Civil';
+const PEDIR_O_CERTO =
+  'No portal Meu INSS, baixe o extrato "Relações Previdenciárias e Remunerações", que é o único que traz os valores mês a mês.';
 
 /** Rótulo da coluna do vínculo -> campo do objeto Vinculo. */
 const CAMPOS_VINCULO: Record<string, keyof EmConstrucao> = {
@@ -120,6 +131,20 @@ export function montarExtrato(itens: TextItem[]): ParseResult {
     throw new CnisParseError(
       'NAO_E_CNIS',
       'Este PDF não parece ser um Extrato Previdenciário do CNIS. Baixe o extrato completo no portal Meu INSS.',
+    );
+  }
+
+  const titulos = new Set(itens.map((item) => item.str));
+  if (titulos.has(TITULO_ANO_CIVIL)) {
+    throw new CnisParseError(
+      'EXTRATO_ANO_CIVIL',
+      `Este é o "Extrato Ano Civil", que consolida por ano e não traz as remunerações mês a mês de cada vínculo. ${PEDIR_O_CERTO}`,
+    );
+  }
+  if (titulos.has(TITULO_RELACOES) && !titulos.has(TITULO_EXTRATO)) {
+    throw new CnisParseError(
+      'EXTRATO_SEM_REMUNERACOES',
+      `Este é o extrato "Relações Previdenciárias", que lista os vínculos mas não traz os valores recebidos. ${PEDIR_O_CERTO}`,
     );
   }
 
@@ -314,7 +339,35 @@ export function montarExtrato(itens: TextItem[]): ParseResult {
     }
   }
   extrato.vinculos = construindo.map(finalizar);
+  avisarSobreVazio(extrato, warnings);
   return { extrato, warnings };
+}
+
+/**
+ * Terminar sem nada é um resultado possível; terminar sem nada **e sem dizer nada** não é.
+ * Quem chama não tem como distinguir "este extrato não tem o que calcular" de "não
+ * soubemos ler", e foi assim que catorze páginas de dados viraram tela vazia.
+ */
+function avisarSobreVazio(extrato: CnisExtrato, warnings: ParseWarning[]): void {
+  if (extrato.vinculos.length === 0) {
+    warnings.push({
+      codigo: 'NENHUM_VINCULO',
+      pagina: 1,
+      detalhe: `Nenhum vínculo foi encontrado neste extrato. ${PEDIR_O_CERTO}`,
+    });
+    return;
+  }
+  const competencias = extrato.vinculos.reduce(
+    (total, v) => total + (v.natureza === 'CI_PROPRIO' ? v.contribuicoes.length : v.remuneracoes.length),
+    0,
+  );
+  if (competencias === 0) {
+    warnings.push({
+      codigo: 'NENHUMA_COMPETENCIA',
+      pagina: 1,
+      detalhe: `Os vínculos foram lidos, mas nenhum deles trouxe competências. ${PEDIR_O_CERTO}`,
+    });
+  }
 }
 
 function construirVinculo(celulas: Record<string, string>, pagina: number): EmConstrucao {

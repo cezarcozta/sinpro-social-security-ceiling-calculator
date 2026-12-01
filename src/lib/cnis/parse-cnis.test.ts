@@ -1,4 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { extrairTextLayer } from './text-layer';
 import fixture from './__fixtures__/extrato-exemplo.textlayer.json';
 import { montarExtrato } from './parse-cnis';
 import { CnisParseError, TIPO_FILIADO_CLT, type CnisExtrato, type TextItem, type VinculoRemunerado } from './types';
@@ -432,7 +436,9 @@ describe('montarExtrato — bloco pulado', () => {
       ]),
     );
     expect(e.vinculos).toEqual([]);
-    expect(w.map((aviso) => aviso.codigo)).toEqual(['LAYOUT_DESCONHECIDO', 'BLOCO_PULADO']);
+    // `NENHUM_VINCULO` fecha a lista: pular o único vínculo deixa o extrato sem nada, e
+    // isso precisa ser dito mesmo quando já há aviso sobre a causa.
+    expect(w.map((aviso) => aviso.codigo)).toEqual(['LAYOUT_DESCONHECIDO', 'BLOCO_PULADO', 'NENHUM_VINCULO']);
     expect(w[1].detalhe).toContain('01/2020');
     expect(w[1].detalhe).toContain('02/2020');
   });
@@ -602,3 +608,95 @@ describe('montarExtrato — célula deslocada', () => {
     expect(remunerado(e, 1).remuneracoes).toHaveLength(15);
   });
 });
+
+/**
+ * Os três extratos que o Meu INSS oferece (conferidos em 01/12/2026): "Relações
+ * Previdenciárias", "Relações Previdenciárias e Remunerações" e "Extrato Ano Civil". Só o
+ * do meio traz os valores mês a mês. Os outros dois chegavam até aqui, porque trazem a
+ * marca do CNIS, e devolviam tela vazia — um deles sem um aviso sequer.
+ */
+describe('montarExtrato — o tipo de extrato errado', () => {
+  it('lança EXTRATO_ANO_CIVIL e diz qual extrato baixar', () => {
+    try {
+      montarExtrato(extratoSintetico([[71, [[357, 'Extrato Previdenciário']]], [160, [[55, 'Extrato Ano Civil']]]]));
+      expect.unreachable('deveria ter lançado CnisParseError');
+    } catch (erro) {
+      expect(erro).toBeInstanceOf(CnisParseError);
+      expect((erro as CnisParseError).codigo).toBe('EXTRATO_ANO_CIVIL');
+      expect((erro as CnisParseError).message).toContain('Relações Previdenciárias e Remunerações');
+    }
+  });
+
+  it('lança EXTRATO_SEM_REMUNERACOES no extrato que só lista vínculos', () => {
+    // O "Relações Previdenciárias" não traz o título "Extrato Previdenciário"; é por isso
+    // que se reconhece o tipo pelo que o documento diz de si, e não pela falta de dado.
+    try {
+      montarExtrato(extratoSintetico([[53, [[169, 'Relações Previdenciárias']]], CABECALHO_VINCULO, LINHA_VINCULO_CI]));
+      expect.unreachable('deveria ter lançado CnisParseError');
+    } catch (erro) {
+      expect(erro).toBeInstanceOf(CnisParseError);
+      expect((erro as CnisParseError).codigo).toBe('EXTRATO_SEM_REMUNERACOES');
+      expect((erro as CnisParseError).message).toContain('Relações Previdenciárias e Remunerações');
+    }
+  });
+
+  it('não confunde o extrato completo, que traz os dois títulos, com o que só lista vínculos', () => {
+    expect(() => montarExtrato(itens)).not.toThrow();
+  });
+});
+
+describe('montarExtrato — nunca terminar em silêncio', () => {
+  it('emite NENHUM_VINCULO quando não leu vínculo nenhum', () => {
+    const { extrato: e, warnings: w } = montarExtrato(extratoSintetico([]));
+    expect(e.vinculos).toHaveLength(0);
+    expect(w).toEqual([expect.objectContaining({ codigo: 'NENHUM_VINCULO' })]);
+  });
+
+  it('emite NENHUMA_COMPETENCIA quando leu vínculos mas nenhum mês', () => {
+    const { extrato: e, warnings: w } = montarExtrato(
+      extratoSintetico([
+        [71, [[357, 'Extrato Previdenciário']]],
+        CABECALHO_VINCULO,
+        LINHA_VINCULO_CI,
+        [251, [[54, 'Contribuições']]],
+        cabecalhoProprio(267),
+      ]),
+    );
+    expect(e.vinculos).toHaveLength(1);
+    expect(w).toContainEqual(expect.objectContaining({ codigo: 'NENHUMA_COMPETENCIA' }));
+  });
+});
+
+/**
+ * Guarda de regressão sobre os PDFs reais, quando estão na máquina (ficam fora do git por
+ * serem extratos de verdade). Não nasceu de um teste vermelho aqui: a falha foi observada
+ * nos próprios arquivos antes do conserto — o "Relações Previdenciárias" devolvia 0
+ * vínculos com um aviso enganoso, e o "Extrato Ano Civil", 0 vínculos e nenhum aviso.
+ */
+const PDFS_REAIS = { vinc: 'extrato-vinc-exemplo.pdf', civil: 'extrato-civil-exemplo.pdf' } as const;
+const require_ = createRequire(import.meta.url);
+const workerDoTeste = join(dirname(require_.resolve('pdfjs-dist/package.json')), 'legacy', 'build', 'pdf.worker.min.mjs');
+
+describe.skipIf(!Object.values(PDFS_REAIS).every((p) => existsSync(p)))(
+  'montarExtrato sobre os extratos errados reais (exige PDFs locais)',
+  () => {
+    async function itensDe(caminho: string) {
+      const b = readFileSync(caminho);
+      return extrairTextLayer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, {
+        workerSrc: workerDoTeste,
+      });
+    }
+
+    it('recusa o "Relações Previdenciárias" dizendo qual baixar', async () => {
+      await expect(async () => montarExtrato(await itensDe(PDFS_REAIS.vinc))).rejects.toThrowError(
+        /Relações Previdenciárias e Remunerações/,
+      );
+    });
+
+    it('recusa o "Extrato Ano Civil" dizendo qual baixar', async () => {
+      await expect(async () => montarExtrato(await itensDe(PDFS_REAIS.civil))).rejects.toThrowError(
+        /Relações Previdenciárias e Remunerações/,
+      );
+    });
+  },
+);
