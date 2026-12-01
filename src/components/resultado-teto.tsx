@@ -12,6 +12,7 @@ import { Acoes } from './acoes';
 import { AcordeaoAvisos, AlertaDeAvisos } from './bloco-avisos';
 import { BlocoIndicadores } from './bloco-indicadores';
 import { BlocoMei } from './bloco-mei';
+import { Funil } from './funil';
 import { Hoje } from './hoje';
 import { MapaTeto } from './mapa-teto';
 import { MesesNaoAvaliados } from './meses-nao-avaliados';
@@ -95,6 +96,14 @@ export function TelaDoResultado({
       <div data-secao="hoje">
         <Hoje sangria={sangria} acumulado={acumulado} competencia={competenciaDaSangria} />
       </div>
+
+      {/* Entre o veredito e as ações: a manchete dá o número, o funil diz de onde ele veio,
+          e só então a página pede uma decisão. */}
+      {acumulado.mesesAcimaDoTeto > 0 && (
+        <div data-secao="funil">
+          <Funil acumulado={acumulado} />
+        </div>
+      )}
 
       <div data-secao="acoes">
         <Acoes

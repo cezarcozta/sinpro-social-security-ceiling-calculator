@@ -30,6 +30,7 @@ describe('TelaDoResultado', () => {
     expect(secoes()).toEqual([
       'alerta',
       'hoje',
+      'funil',
       'acoes',
       'mapa',
       'ano',
