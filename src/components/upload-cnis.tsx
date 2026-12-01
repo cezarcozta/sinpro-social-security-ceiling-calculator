@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { CnisParseError, parseCnis, type ParseResult } from '@/lib/cnis';
 import { calcularTeto, type ResultadoTeto } from '@/lib/teto';
 import { dataReferenciaLocal } from '@/lib/apresentacao/data';
-import { TelasDoResultado } from './resultado-teto';
+import { TelaDoResultado } from './resultado-teto';
 
 type Situacao =
   | { estado: 'inicial' }
@@ -101,7 +101,7 @@ export function UploadCnis() {
       )}
 
       {situacao.estado === 'pronto' && (
-        <TelasDoResultado
+        <TelaDoResultado
           parse={situacao.parse}
           teto={situacao.teto}
           // Descarta o `ParseResult` (nome, CPF, NIT) junto com as marcas de conferência:
