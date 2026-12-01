@@ -85,6 +85,11 @@ export const FRASES: Record<WarningCode | CodigoAvisoTeto, { frase: string; grav
         'Um trecho do extrato não pôde ser lido, e as competências dele ficaram fora da conta.',
       gravidade: 'alta',
     },
+    BENEFICIO_IGNORADO: {
+      frase:
+        'Seu extrato traz um benefício do INSS, que não entra na conta do teto: benefício não é salário, e quem se aposenta e volta a trabalhar contribui sobre o trabalho.',
+      gravidade: 'media',
+    },
     NENHUM_VINCULO: {
       frase:
         'Não encontramos nenhum vínculo de trabalho neste PDF. Confira se o arquivo é o extrato que lista os vínculos com as remunerações, baixado no Meu INSS.',

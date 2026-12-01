@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extrairTextLayer } from './text-layer';
 import fixture from './__fixtures__/extrato-exemplo.textlayer.json';
+import fixtureGrande from './__fixtures__/extrato-grande.textlayer.json';
 import { montarExtrato } from './parse-cnis';
 import { CnisParseError, TIPO_FILIADO_CLT, type CnisExtrato, type TextItem, type VinculoRemunerado } from './types';
 
@@ -421,6 +422,96 @@ describe('montarExtrato — tabela que continua sem repetir o cabeçalho de colu
   });
 });
 
+describe('montarExtrato — cabeçalho de vínculos partido na quebra de página', () => {
+  it('não engole o cabeçalho da página seguinte como tipo do vínculo anterior', () => {
+    // A página 1 termina EXATAMENTE na linha do vínculo: é o que deixa o parser em
+    // `continuacao-vinculo` quando a página 2 começa. Dar uma tabela ao vínculo 1 aqui
+    // faria o estado sair de continuação e o defeito não apareceria.
+    const pagina1 = extratoSintetico([
+      CABECALHO_VINCULO,
+      [214, [[42, '1'], [67, '123.45678.90-1'], [139, '12.345.678/0001-95'], [287, 'COLEGIO ALFA'],
+             [554, 'Empregado ou Agente'], [651, '01/2020'], [702, '05/2020'], [765, '05/2020']]],
+      [223, [[585, 'Público']]],
+    ]);
+    const pagina2 = extratoSintetico(
+      [
+        [252, [[488, 'Matrícula do'], [406, 'Tipo Filiado no']]],
+        CABECALHO_VINCULO,
+        [272, [[42, '2'], [67, '123.45678.90-1'], [139, '11.222.333/0001-81'], [287, 'COLEGIO BETA'],
+               [554, 'Empregado ou Agente Público'], [651, '06/2020'], [702, '12/2020'], [765, '12/2020']]],
+        [312, [[54, 'Remunerações']]],
+        CABECALHO_CLT_TABELA(328),
+        [343, [[43, '06/2020'], [131, '7.000,00']]],
+      ],
+      2,
+    ).filter((i) => i.str !== MARCA);
+
+    const { extrato: e, warnings: w } = montarExtrato([...pagina1, ...pagina2]);
+
+    expect(e.vinculos.map((v) => v.seq)).toEqual([1, 2]);
+    expect(e.vinculos[0].tipoFiliado).toBe(TIPO_FILIADO_CLT);
+    expect(w.filter((a) => a.codigo === 'LAYOUT_DESCONHECIDO')).toEqual([]);
+  });
+});
+
+/**
+ * O CNIS lista benefícios na mesma tabela dos vínculos. Benefício não é salário de
+ * contribuição: quem se aposenta e volta a trabalhar contribui sobre o trabalho. A exclusão
+ * é a regra certa — o que precisava mudar é que ela saía como "não soubemos ler".
+ */
+/**
+ * O benefício tem cabeçalho PRÓPRIO, medido no extrato real: `NB` e `Espécie` no lugar de
+ * `Código Emp.` e `Tipo Filiado no Vínculo`. Usar o cabeçalho de vínculo aqui faria o teste
+ * passar por um caminho que o extrato real nunca toma.
+ */
+const CABECALHO_BENEFICIO = (y: number): [number, Celula[]] => [
+  y,
+  [[35, 'Seq.'], [87, 'NIT'], [172, 'NB'], [252, 'Origem do Vínculo'], [436, 'Espécie'],
+   [552, 'Data Início'], [616, 'Data Fim'], [719, 'Situação']],
+];
+const linhaBeneficio = (y: number, origem = 'Benefício'): [number, Celula[]] => [
+  y,
+  [[40, '21'], [63, '123.45678.90-1'], [153, '1880866371'], [275, origem],
+   [378, '42 - APOSENTADORIA POR TEMPO DE CONTRIBUICAO'], [553, '17/06/2019'], [720, '0 - ATIVO']],
+];
+
+describe('montarExtrato — linha de benefício', () => {
+  it('exclui o benefício do cálculo e diz que é um benefício', () => {
+    const { extrato: e, warnings: w } = montarExtrato(
+      extratoSintetico([
+        CABECALHO_VINCULO,
+        LINHA_VINCULO_CI,
+        [251, [[54, 'Contribuições']]],
+        cabecalhoProprio(267),
+        [290, [[43, '01/2022'], [120, '15/02/2022'], [200, '55,00'], [300, '1.100,00']]],
+        CABECALHO_BENEFICIO(330),
+        linhaBeneficio(350),
+        [400, [[54, 'Remunerações']]],
+        CABECALHO_CLT_TABELA(420),
+        [440, [[43, '03/2022'], [131, '2.500,00']]],
+      ]),
+    );
+    expect(e.vinculos.map((v) => v.seq)).toEqual([1]);
+    expect(w.map((a) => a.codigo)).toEqual(['BENEFICIO_IGNORADO']);
+    expect(w[0].detalhe).toContain('1 competência');
+    expect(w[0].detalhe).toContain('APOSENTADORIA');
+  });
+
+  it('benefício sozinho ainda emite NENHUM_VINCULO', () => {
+    const { warnings: w } = montarExtrato(
+      extratoSintetico([CABECALHO_BENEFICIO(200), linhaBeneficio(214)]),
+    );
+    expect(w.map((a) => a.codigo)).toEqual(['BENEFICIO_IGNORADO', 'NENHUM_VINCULO']);
+  });
+
+  it('grafia diferente de Benefício não é reconhecida, e isso vira aviso', () => {
+    const { warnings: w } = montarExtrato(
+      extratoSintetico([CABECALHO_BENEFICIO(200), linhaBeneficio(214, 'BENEFICIOS')]),
+    );
+    expect(w.map((a) => a.codigo)).toContain('LAYOUT_DESCONHECIDO');
+  });
+});
+
 describe('montarExtrato — bloco pulado', () => {
   it('diz quantas competências ficaram de fora quando o vínculo não pôde ser lido', () => {
     // Linha de vínculo sem seq: o vínculo é pulado, e com ele a tabela inteira. O aviso de
@@ -700,3 +791,33 @@ describe.skipIf(!Object.values(PDFS_REAIS).every((p) => existsSync(p)))(
     });
   },
 );
+
+/**
+ * O extrato de 21 vínculos, anonimizado. É ele que prova o conserto: antes, quatro vínculos
+ * se perdiam na quebra de página e um quinto, o benefício, saía como "não soubemos ler".
+ */
+describe('montarExtrato sobre o extrato de 21 vínculos', () => {
+  const { extrato: grande, warnings: avisosGrande } = montarExtrato(fixtureGrande as TextItem[]);
+
+  it('lê todos os vínculos de trabalho e exclui só o benefício', () => {
+    expect(grande.vinculos).toHaveLength(20);
+    expect(avisosGrande.filter((a) => a.codigo === 'LAYOUT_DESCONHECIDO')).toEqual([]);
+    expect(avisosGrande.filter((a) => a.codigo === 'BLOCO_PULADO')).toEqual([]);
+    expect(avisosGrande.filter((a) => a.codigo === 'BENEFICIO_IGNORADO')).toHaveLength(1);
+  });
+
+  it('nenhum tipo de filiado carrega fragmento de cabeçalho', () => {
+    for (const v of grande.vinculos) expect(v.tipoFiliado).not.toContain('Tipo Filiado no');
+  });
+
+  it('o aviso do benefício diz QUAL benefício é', () => {
+    // A linha de benefício tem cabeçalho próprio, com `Espécie` onde o vínculo de trabalho
+    // tem `Tipo Filiado no Vínculo`. Lendo o campo errado, a tela mostrava aspas vazias.
+    const beneficio = avisosGrande.find((a) => a.codigo === 'BENEFICIO_IGNORADO');
+    expect(beneficio?.detalhe).toContain('APOSENTADORIA');
+  });
+
+  it('o total de avisos é o que a §3 da spec diz que a fixture existe para provar', () => {
+    expect(avisosGrande).toHaveLength(11);
+  });
+});
