@@ -29,9 +29,7 @@ describe('TelaDoResultado', () => {
     montar();
     expect(secoes()).toEqual([
       'alerta',
-      'hoje',
-      'funil',
-      'acoes',
+      'principal',
       'mapa',
       'ano',
       'nao-avaliados',
@@ -76,10 +74,10 @@ describe('TelaDoResultado', () => {
     expect(screen.getByRole('button', { name: /09\/2026 —/ }).textContent).toContain('✗');
   });
 
-  it('"ver os N meses" realça no mapa sem remover célula nenhuma, e desfaz', () => {
+  it('"ver esses N meses" realça no mapa sem remover célula nenhuma, e desfaz', () => {
     montar();
     const antes = screen.getAllByRole('button', { name: /\d\d\/\d{4} —/ }).length;
-    fireEvent.click(screen.getByRole('button', { name: /ver os \d+ mes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^ver esse/i }));
     expect(screen.getAllByRole('button', { name: /\d\d\/\d{4} —/ })).toHaveLength(antes);
     expect(screen.getByRole('button', { name: /02\/2021 —/ }).className).toMatch(/opacity/);
     fireEvent.click(screen.getByRole('button', { name: /mostrar todos/i }));
@@ -98,11 +96,11 @@ describe('TelaDoResultado', () => {
 
   // Achado da revisão: a §6.5 diz que o botão esmaece **e rola até o mapa**. No celular o mapa
   // fica abaixo de dois cartões de altura cheia, e o botão parecia não fazer nada.
-  it('"ver os N meses" rola até o mapa', () => {
+  it('"ver esses N meses" rola até o mapa', () => {
     const rolou = vi.fn();
     Element.prototype.scrollIntoView = rolou;
     montar();
-    fireEvent.click(screen.getByRole('button', { name: /ver os \d+ mes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^ver esse/i }));
     expect(rolou).toHaveBeenCalled();
   });
 
@@ -166,6 +164,6 @@ describe('TelaDoResultado', () => {
     });
     expect(screen.getByRole('heading', { name: /não foi possível avaliar/i })).toBeTruthy();
     expect(screen.getAllByText(/fora do período coberto/i).length).toBeGreaterThan(0);
-    expect(secoes()).toEqual(['hoje', 'acoes', 'nao-avaliados', 'extrato-lido', 'rodape']);
+    expect(secoes()).toEqual(['principal', 'nao-avaliados', 'extrato-lido', 'rodape']);
   });
 });

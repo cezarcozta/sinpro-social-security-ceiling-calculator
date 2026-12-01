@@ -219,20 +219,24 @@ describe('derivarVeredito — o acumulado', () => {
     const { acumulado } = derivarVeredito(t, { '01/2026': 'naoBate', '02/2026': 'naoBate' });
 
     expect(acumulado.totalAPedirCentavos).toBe(0);
-    expect(acumulado.competenciasAPedir).toEqual([]);
+    expect(acumulado.aPedir).toEqual([]);
     expect(acumulado.prazoMaisCurto).toBeUndefined();
     expect(acumulado.mesesReconferir).toBe(2);
     expect(acumulado.mesesReconferir).toBe(acumulado.mesesAcimaDoTeto);
   });
 
-  it('competenciasAPedir sai em ordem cronológica, com o 13º depois de dezembro', () => {
+  it('aPedir sai em ordem cronológica, com o 13º depois de dezembro, e leva o valor junto', () => {
     const t = teto([
       comp('13/2025', { excesso: 1000 }),
       comp('07/2026', { excesso: 1000 }),
       comp('12/2025', { excesso: 1000 }),
     ]);
     const { acumulado } = derivarVeredito(t, {});
-    expect(acumulado.competenciasAPedir).toEqual(['12/2025', '13/2025', '07/2026']);
+    expect(acumulado.aPedir).toEqual([
+      { competencia: '12/2025', centavos: 1000, urgente: false },
+      { competencia: '13/2025', centavos: 1000, urgente: false },
+      { competencia: '07/2026', centavos: 1000, urgente: false },
+    ]);
   });
 
   it('prazoMaisCurto é o mês que vence primeiro entre os que dá para pedir', () => {
@@ -258,7 +262,7 @@ describe('derivarVeredito — o acumulado', () => {
     expect(acumulado.mesesAcimaDoTeto).toBe(0);
     expect(acumulado.mesesAPedir).toBe(0);
     expect(acumulado.totalAPedirCentavos).toBe(0);
-    expect(acumulado.competenciasAPedir).toEqual([]);
+    expect(acumulado.aPedir).toEqual([]);
   });
 
   it('a partição nunca soma mais que os meses acima do teto, nem com ruído do motor', () => {

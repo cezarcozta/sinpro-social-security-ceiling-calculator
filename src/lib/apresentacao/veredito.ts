@@ -32,6 +32,9 @@ export type Sangria =
   /** Nenhuma competência avaliada. Dizer "não passou do teto" aqui seria mentira. */
   | { tipo: 'nadaAvaliado' };
 
+/** Um mês com valor a pedir. `urgente` é o que o motor marca como prestes a prescrever. */
+export type ParcelaAPedir = { competencia: string; centavos: number; urgente: boolean };
+
 export type Acumulado = {
   totalAPedirCentavos: number;
   mesesAPedir: number;
@@ -63,9 +66,16 @@ export type Acumulado = {
   mesesSemPedido: number;
   /** Acima do teto, com valor, marcados "não bate". Saem do total e voltam na conferência. */
   mesesReconferir: number;
-  /** As competências de `mesesAPedir`, em ordem cronológica (13/AAAA depois de 12/AAAA). */
-  competenciasAPedir: string[];
-  /** Entre as de `competenciasAPedir`, a que vence primeiro. `undefined` se não há nenhuma. */
+  /**
+   * As competências de `mesesAPedir`, em ordem cronológica (13/AAAA depois de 12/AAAA),
+   * **com o valor de cada uma**.
+   *
+   * O valor anda junto da competência porque a tela mostra os dois na mesma ficha: um mês
+   * que vence em 50 dias e vale R$ 8,04 é uma decisão diferente de um que vale R$ 400, e a
+   * lista de competências sozinha não deixava o professor tomar essa decisão.
+   */
+  aPedir: ParcelaAPedir[];
+  /** Entre as de `aPedir`, a que vence primeiro. `undefined` se não há nenhuma. */
   prazoMaisCurto: { competencia: string; prescreveEm: string; diasRestantes: number } | undefined;
 };
 
@@ -191,7 +201,11 @@ function derivarAcumulado(teto: ResultadoTeto, marcas: Marcas): Acumulado {
     mesesAcimaDoTeto: acimaDoTeto.length,
     mesesSemPedido: semPedido.length,
     mesesReconferir: reconferir.length,
-    competenciasAPedir: emOrdem.map((c) => c.competencia),
+    aPedir: emOrdem.map((c) => ({
+      competencia: c.competencia,
+      centavos: c.retidoAMaiorCentavos,
+      urgente: c.prescricao.urgente,
+    })),
     prazoMaisCurto: maisCurto && {
       competencia: maisCurto.competencia,
       prescreveEm: maisCurto.prescricao.prescreveEm,
