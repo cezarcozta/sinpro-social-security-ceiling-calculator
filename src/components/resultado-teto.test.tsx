@@ -94,6 +94,44 @@ describe('TelaDoResultado', () => {
     }
   });
 
+  // Achado da revisão: a §6.5 diz que o botão esmaece **e rola até o mapa**. No celular o mapa
+  // fica abaixo de dois cartões de altura cheia, e o botão parecia não fazer nada.
+  it('"ver os N meses" rola até o mapa', () => {
+    const rolou = vi.fn();
+    Element.prototype.scrollIntoView = rolou;
+    montar();
+    fireEvent.click(screen.getByRole('button', { name: /ver os \d+ mes/i }));
+    expect(rolou).toHaveBeenCalled();
+  });
+
+  // Achado da revisão: o botão também comanda os três blocos recolhíveis, mas estava preso a
+  // "mais de um ano" — num extrato de um ano só não havia "o papel traz tudo" num clique.
+  it('"abrir todos" existe mesmo com um ano só, porque abre também os blocos recolhíveis', () => {
+    montar({
+      teto: {
+        ...RESULTADO_GATILHOS,
+        competencias: RESULTADO_GATILHOS.competencias.filter((c) => c.competencia.endsWith('2026')),
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /abrir todos/i }));
+    for (const detalhes of document.querySelectorAll('details')) {
+      expect((detalhes as HTMLDetailsElement).open).toBe(true);
+    }
+  });
+
+  it('sem aviso de gravidade alta não há seção de alerta nenhuma, nem vazia', () => {
+    montar({
+      parse: {
+        extrato: { filiado: {}, vinculos: [], legenda: [] },
+        warnings: [{ codigo: 'CELULA_ORFA', pagina: 2, detalhe: 'celula solta' }],
+      },
+      // `RESULTADO_GATILHOS` traz `BASE_AUSENTE`, que é gravidade alta
+      teto: { ...RESULTADO_GATILHOS, avisos: [] },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(secoes()).not.toContain('alerta');
+  });
+
   it('a linha de alerta aparece no topo quando há aviso de gravidade alta, e é a única', () => {
     montar();
     expect(screen.getAllByRole('alert')).toHaveLength(1);

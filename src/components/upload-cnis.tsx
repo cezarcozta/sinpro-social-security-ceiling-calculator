@@ -105,7 +105,7 @@ export function UploadCnis() {
           parse={situacao.parse}
           teto={situacao.teto}
           // Descarta o `ParseResult` (nome, CPF, NIT) junto com as marcas de conferência:
-          // desmontar `TelasDoResultado` zera o estado dela.
+          // desmontar `TelaDoResultado` zera o estado dela.
           onOutroExtrato={() => setSituacao({ estado: 'inicial' })}
         />
       )}

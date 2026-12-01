@@ -108,6 +108,25 @@ describe('MapaTeto', () => {
     expect(screen.getByRole('button', { name: /12\/2024/ })).toBeTruthy();
   });
 
+  // Achado da revisão: `acumulado.mesesAPedir` exclui o mês marcado "não bate", mas o realce
+  // acendia a célula dele — o botão dizia "ver os 3 meses" e 4 ficavam acesas.
+  it('o realce esmaece o mês no prazo que o professor marcou "não bate"', () => {
+    montar({ realce: true, marcas: { '09/2026': 'naoBate' } });
+    expect(screen.getByRole('button', { name: /09\/2026/ }).className).toMatch(/opacity/);
+  });
+
+  it('o realce não esmaece o mês no prazo que ele confirmou', () => {
+    montar({ realce: true, marcas: { '09/2026': 'bate' } });
+    expect(screen.getByRole('button', { name: /09\/2026/ }).className).not.toMatch(/opacity/);
+  });
+
+  // Achado da revisão: `aria-label` em `<span>` genérico é ignorado por leitor de tela, e o
+  // conteúdo visível é `aria-hidden` — as 425 células "não avaliado" anunciavam vazio.
+  it('a célula sem dado tem papel de imagem, para o leitor de tela anunciar o rótulo', () => {
+    montar();
+    expect(screen.getByLabelText(/01\/2026/).getAttribute('role')).toBe('img');
+  });
+
   it('a legenda nomeia os cinco estados em texto', () => {
     montar();
     for (const frase of [

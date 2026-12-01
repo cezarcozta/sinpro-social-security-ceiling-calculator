@@ -77,7 +77,7 @@ function CelulaDoMapa({
   if (celula.estado === 'semDado') {
     return (
       <td className="p-0.5">
-        <span aria-label={etiqueta} className={`${COMUM} ${classe}${opacidade}`}>
+        <span role="img" aria-label={etiqueta} className={`${COMUM} ${classe}${opacidade}`}>
           <span aria-hidden="true">–</span>
         </span>
       </td>
@@ -173,7 +173,12 @@ export function MapaTeto({
                   key={celula.competencia}
                   celula={celula}
                   aberta={celula.competencia === competenciaAberta}
-                  esmaecida={realce && celula.estado !== 'acimaNoPrazo'}
+                  // O realce destaca o que o cartão de restituição conta, e o cartão não conta
+              // mês que o professor disse que não bate: acender a célula dele faria o botão
+              // prometer "ver os 3 meses" e acender 4.
+              esmaecida={
+                realce && !(celula.estado === 'acimaNoPrazo' && celula.marca !== 'naoBate')
+              }
                   onSelecionar={onSelecionar}
                 />
               ))}

@@ -92,6 +92,25 @@ describe('TabelaAno', () => {
     expect(onAbrir).toHaveBeenCalledWith('08/2024');
   });
 
+  // Achado da revisão: o mês aberto perdia soma, teto, excesso e pago a mais — justamente o
+  // mês que o professor abriu para conferir contra o PDF, e justamente o que o papel precisa.
+  it('o mês aberto continua mostrando os quatro números da linha', () => {
+    montar({ ano: 2024, competenciaAberta: '08/2024' });
+    const linha = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    expect(linha.textContent).toContain('R$ 9.500,00');
+    expect(linha.textContent).toContain('R$ 7.786,02');
+    expect(linha.textContent).toContain('R$ 1.713,98');
+    expect(linha.textContent).toContain('R$ 58,78');
+  });
+
+  it('o detalhe do mês aberto vive numa linha própria, sem apagar a do mês', () => {
+    montar({ ano: 2024, competenciaAberta: '08/2024' });
+    expect(screen.getAllByRole('row')[0].querySelectorAll('th')).toHaveLength(5);
+    expect(screen.getByText(/Fontes pagadoras/).closest('tr')).not.toBe(
+      screen.getByRole('button', { name: /08\/2024/ }).closest('tr'),
+    );
+  });
+
   it('o detalhe traz o nome do empregador e o CNPJ abaixo', () => {
     montar({ ano: 2024, competenciaAberta: '08/2024' });
     expect(screen.getByText('COLEGIO EXEMPLO LTDA')).toBeTruthy();
@@ -158,11 +177,18 @@ describe('TabelaAno', () => {
     expect(classeDaLinha('09/2026')).toMatch(/border-l-4 border-l-red/);
   });
 
-  it('o ano aparece como título, com os meses acima do teto e os conferidos', () => {
+  it('o ano aparece como título, com os meses acima do teto, o valor e os conferidos', () => {
     montar({ ano: 2024, marcas: { '08/2024': 'bate' } });
     const titulo = screen.getByRole('heading', { name: /2024/ });
     expect(titulo.textContent).toMatch(/2 meses acima/);
     expect(screen.getByText(/1 de 3 conferidos/)).toBeTruthy();
+    // §6.1 põe o valor do ano nessa linha: sem ele o professor soma a coluna de cabeça
+    expect(screen.getByText('R$ 80,88')).toBeTruthy();
+  });
+
+  it('ano sem valor a pedir não imprime zero rotulado "no prazo"', () => {
+    montar({ ano: 2025 });
+    expect(screen.queryByText('R$ 0,00')).toBeNull();
   });
 
   it('todo valor em dinheiro tem rótulo de natureza colado', () => {

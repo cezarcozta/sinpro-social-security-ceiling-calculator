@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ParseResult } from '@/lib/cnis';
 import type { ResultadoTeto } from '@/lib/teto';
-import { avisosExibiveis } from '@/lib/apresentacao/avisos';
+import { agruparAvisos, avisosExibiveis, textoDeAlerta } from '@/lib/apresentacao/avisos';
 import { fontesPorCompetencia } from '@/lib/apresentacao/fontes';
 import { indicadoresExibiveis } from '@/lib/apresentacao/indicadores';
 import { anoInicial, montarMapa } from '@/lib/apresentacao/mapa';
@@ -52,8 +52,12 @@ export function TelaDoResultado({
   // imprimir. Forçar `<details>` aberto só pela folha de impressão não é confiável entre
   // navegadores, então o controle é explícito — e o papel traz tudo (§6.5).
   const [todosAbertos, setTodosAbertos] = useState(false);
+  // O mapa pode estar abaixo de dois cartões de altura cheia, sobretudo no celular: sem a
+  // rolagem, apertar o botão principal parecia não fazer nada (§6.5).
+  const mapa = useRef<HTMLDivElement>(null);
 
   const linhas = montarMapa(teto, marcas);
+  const textoDoAlerta = textoDeAlerta(agruparAvisos(avisosExibiveis(parse, teto)));
   const fontes = fontesPorCompetencia(parse.extrato);
   const avisos = avisosExibiveis(parse, teto);
   const { informativos } = indicadoresExibiveis(parse.extrato);
@@ -80,7 +84,9 @@ export function TelaDoResultado({
   return (
     <div className="flex flex-col gap-6">
       {/* A ressalva vem antes do número, como a §9 exige — numa linha, não numa parede. */}
-      {avisos.length > 0 && (
+      {/* A seção só existe quando a linha existe: invólucro vazio deixaria um vão no topo e
+          faria o teste de ordem passar sobre uma seção que o professor não vê. */}
+      {textoDoAlerta !== undefined && (
         <div data-secao="alerta">
           <AlertaDeAvisos avisos={avisos} idDoAcordeao="avisos" />
         </div>
@@ -95,12 +101,15 @@ export function TelaDoResultado({
           acumulado={acumulado}
           podeGerarDeclaracao={sangria.tipo === 'ativa'}
           realce={realce}
-          onVerMesesNoPrazo={() => setRealce((ligado) => !ligado)}
+          onVerMesesNoPrazo={() => {
+            setRealce((ligado) => !ligado);
+            mapa.current?.scrollIntoView({ block: 'start' });
+          }}
         />
       </div>
 
       {linhas.length > 0 && (
-        <div data-secao="mapa" className="flex flex-col gap-3">
+        <div data-secao="mapa" ref={mapa} className="flex flex-col gap-3">
           <MapaTeto
             linhas={linhas}
             anoSelecionado={anoSelecionado}
@@ -108,7 +117,13 @@ export function TelaDoResultado({
             realce={realce}
             onSelecionar={selecionar}
           />
-          {linhas.length > 1 && (
+          {/* Não é só "abrir os anos": o botão comanda os avisos, os meses não avaliados e os
+              indicadores, e é o único caminho de um clique para "o papel traz tudo". Num
+              extrato de um ano só ele continua fazendo sentido. */}
+          {(linhas.length > 1 ||
+            avisos.length > 0 ||
+            teto.ignoradasSemTabela.length > 0 ||
+            informativos.length > 0) && (
             <button
               type="button"
               onClick={() => setTodosAbertos((aberto) => !aberto)}

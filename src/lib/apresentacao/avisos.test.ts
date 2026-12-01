@@ -274,7 +274,29 @@ describe('textoDeAlerta', () => {
       agruparAvisos(avisosExibiveis(PARSE_VAZIO, { ...TETO_VAZIO, dataReferencia: '2015-03-01' })),
     );
     expect(texto).not.toMatch(/vínculo/i);
-    expect(texto).toMatch(/aviso/i);
+  });
+
+  // A data torta do aparelho é o único caso em que os números do topo saem errados: tudo pode
+  // aparecer prescrito, e o professor conclui que não tem nada a pedir. Dizer "não entrou na
+  // conta" ali é a frase mais branda para o pior caso.
+  it('a data do aparelho ganha frase própria, sobre os prazos', () => {
+    const texto = textoDeAlerta(
+      agruparAvisos(avisosExibiveis(PARSE_VAZIO, { ...TETO_VAZIO, dataReferencia: '2015-03-01' })),
+    );
+    expect(texto).toMatch(/data do seu aparelho/i);
+    expect(texto).toMatch(/prazo/i);
+    expect(texto).not.toMatch(/entrado na conta/i);
+  });
+
+  it('com data torta e dado perdido junto, a data lidera', () => {
+    const parse: ParseResult = {
+      ...PARSE_VAZIO,
+      warnings: [{ codigo: 'BLOCO_PULADO', pagina: 6, detalhe: '2 competências' }],
+    };
+    const texto = textoDeAlerta(
+      agruparAvisos(avisosExibiveis(parse, { ...TETO_VAZIO, dataReferencia: '2015-03-01' })),
+    );
+    expect(texto).toMatch(/data do seu aparelho/i);
   });
 
   it('um aviso só fala no singular', () => {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { ResultadoCompetencia } from '@/lib/teto';
 import { textoDivergencia } from '@/lib/apresentacao/divergencia';
 import type { FontePagadora } from '@/lib/apresentacao/fontes';
@@ -190,8 +190,19 @@ export function TabelaAno({
             : `${linha.mesesAcimaDoTeto} meses acima do teto`}
         </span>
       </h2>
-      <p className="text-sm text-neutral-800">
-        {linha.conferidos} de {linha.meses.length} conferidos
+      <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-neutral-800">
+        {/* §6.1 põe o valor do ano nesta linha: sem ele o professor soma a coluna de cabeça.
+            Zero não aparece — "R$ 0,00 no prazo" é veredito falso (anti-objetivo da §2). */}
+        {linha.totalAPedirCentavos > 0 && (
+          <Dinheiro
+            centavos={linha.totalAPedirCentavos}
+            natureza="estimado"
+            elegibilidade="noPrazo"
+          />
+        )}
+        <span>
+          {linha.conferidos} de {linha.meses.length} conferidos
+        </span>
       </p>
 
       <table className="w-full border-collapse text-left">
@@ -218,76 +229,85 @@ export function TabelaAno({
           {linha.meses.map((mes) => {
             const aberto = mes.competencia === competenciaAberta;
             const marca = marcas[mes.competencia];
+            const faixa = faixaDa(porCompetencia.get(mes.competencia));
 
             return (
-              <tr key={mes.competencia} className={`border-b border-neutral-200 align-baseline ${faixaDa(porCompetencia.get(mes.competencia))}`}>
-                <td className="py-1 pl-2">
-                  <button
-                    type="button"
-                    aria-expanded={aberto}
-                    onClick={() => onAbrir(mes.competencia)}
-                    className="font-medium tabular-nums underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                  >
-                    {mes.competencia}
-                  </button>
-                  {marca && (
-                    <span className="ml-2" title={marca === 'bate' ? 'conferido' : 'marcado como divergente'}>
-                      {MARCA[marca]}
-                    </span>
-                  )}
-                </td>
-                {aberto ? (
-                  <td colSpan={4} className="py-1">
-                    <DetalheDoMes
-                      mes={mes}
-                      fontes={fontes.get(mes.competencia) ?? []}
-                      marca={marca}
-                      onMarcar={onMarcar}
+              <Fragment key={mes.competencia}>
+                <tr className={`border-b border-neutral-200 align-baseline ${faixa}`}>
+                  <td className="py-1 pl-2">
+                    <button
+                      type="button"
+                      aria-expanded={aberto}
+                      onClick={() => onAbrir(mes.competencia)}
+                      className="font-medium tabular-nums underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                    >
+                      {mes.competencia}
+                    </button>
+                    {marca && (
+                      <span
+                        className="ml-2"
+                        title={marca === 'bate' ? 'conferido' : 'marcado como divergente'}
+                      >
+                        {MARCA[marca]}
+                      </span>
+                    )}
+                  </td>
+                  {/* Os quatro números ficam na linha **sempre**, aberta ou fechada: o mês que
+                      o professor abre é justamente o que ele está conferindo contra o PDF, e
+                      era o único que perdia teto, excesso e pago a mais. O papel também. */}
+                  <td className="py-1">
+                    <Dinheiro
+                      centavos={mes.somaBaseCentavos}
+                      natureza="exato"
+                      elegibilidade="naoSeAplica"
                     />
                   </td>
-                ) : (
-                  <>
-                    <td className="py-1">
+                  <td className="py-1">
+                    <Dinheiro
+                      centavos={mes.tetoCentavos}
+                      natureza="exato"
+                      elegibilidade="naoSeAplica"
+                    />
+                  </td>
+                  <td className="py-1">
+                    {mes.excedeuTeto ? (
                       <Dinheiro
-                        centavos={mes.somaBaseCentavos}
+                        centavos={mes.baseExcedenteCentavos}
                         natureza="exato"
                         elegibilidade="naoSeAplica"
                       />
-                    </td>
-                    <td className="py-1">
+                    ) : (
+                      <span className="text-sm text-neutral-700">dentro do teto</span>
+                    )}
+                  </td>
+                  <td className="py-1">
+                    {mes.retidoAMaiorCentavos > 0 ? (
                       <Dinheiro
-                        centavos={mes.tetoCentavos}
-                        natureza="exato"
-                        elegibilidade="naoSeAplica"
+                        centavos={mes.retidoAMaiorCentavos}
+                        natureza="estimado"
+                        elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
+                      />
+                    ) : (
+                      <span className="text-sm text-neutral-700">
+                        {mes.excedeuTeto ? 'nada a pedir' : '—'}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+
+                {aberto && (
+                  <tr className={`border-b border-neutral-200 ${faixa}`}>
+                    <td colSpan={5} className="py-1">
+                      <DetalheDoMes
+                        mes={mes}
+                        fontes={fontes.get(mes.competencia) ?? []}
+                        marca={marca}
+                        onMarcar={onMarcar}
                       />
                     </td>
-                    <td className="py-1">
-                      {mes.excedeuTeto ? (
-                        <Dinheiro
-                          centavos={mes.baseExcedenteCentavos}
-                          natureza="exato"
-                          elegibilidade="naoSeAplica"
-                        />
-                      ) : (
-                        <span className="text-sm text-neutral-700">dentro do teto</span>
-                      )}
-                    </td>
-                    <td className="py-1">
-                      {mes.retidoAMaiorCentavos > 0 ? (
-                        <Dinheiro
-                          centavos={mes.retidoAMaiorCentavos}
-                          natureza="estimado"
-                          elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
-                        />
-                      ) : (
-                        <span className="text-sm text-neutral-700">
-                          {mes.excedeuTeto ? 'nada a pedir' : '—'}
-                        </span>
-                      )}
-                    </td>
-                  </>
+                  </tr>
                 )}
-              </tr>
+              </Fragment>
             );
           })}
         </tbody>

@@ -225,7 +225,7 @@ export function avisosExibiveis(parse: ParseResult, teto: ResultadoTeto): AvisoE
       // mostrar o código cru, não em inflar a gravidade.
       gravidade: 'media',
       // "Conhecido" aqui é "a tela sabe dizer o que isto é". Sem descrição na legenda ela
-      // não sabe, mesmo classificando o código — e então o `BlocoAvisos` mostra o código
+      // não sabe, mesmo classificando o código — e então o `AcordeaoAvisos` mostra o código
       // cru, que é o que o professor tem para conferir no extrato.
       conhecido: indicador.classificado && indicador.descricao !== '',
       origem: 'inss',
@@ -297,10 +297,18 @@ export function agruparAvisos(avisos: AvisoExibivel[]): AvisoAgrupado[] {
  * ali seria mentir sobre a data do aparelho.
  */
 export function textoDeAlerta(agrupados: AvisoAgrupado[]): string | undefined {
-  const pontos = agrupados
-    .filter((a) => a.gravidade === 'alta')
-    .reduce((total, a) => total + a.quantidade, 0);
+  const altas = agrupados.filter((a) => a.gravidade === 'alta');
 
+  // `DATA_SUSPEITA` lidera e tem frase própria. É o único aviso em que os números do topo
+  // saem **errados** em vez de incompletos: com o relógio torto, tudo pode aparecer
+  // prescrito e o professor conclui que não tem nada a pedir. A frase genérica ("pode não
+  // ter entrado na conta") seria a mais branda do conjunto para o pior caso, e a frase que
+  // explica o problema mora no acordeão, que nasce fechado.
+  if (altas.some((a) => a.codigo === 'DATA_SUSPEITA')) {
+    return 'A data do seu aparelho está fora do período que esta calculadora cobre, e os prazos de cinco anos foram calculados com ela — ver avisos';
+  }
+
+  const pontos = altas.reduce((total, a) => total + a.quantidade, 0);
   if (pontos === 0) return undefined;
 
   return pontos === 1

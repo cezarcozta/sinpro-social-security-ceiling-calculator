@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import fixture from '@/lib/cnis/__fixtures__/extrato-exemplo.textlayer.json';
+import grande from '@/lib/cnis/__fixtures__/extrato-grande.textlayer.json';
 import { montarExtrato } from '@/lib/cnis/parse-cnis';
 import type { TextItem } from '@/lib/cnis/types';
 import { calcularTeto } from '@/lib/teto';
+import { montarMapa } from '@/lib/apresentacao/mapa';
 import { TelaDoResultado } from './resultado-teto';
 
 /**
@@ -55,6 +57,63 @@ describe('ponta a ponta com o extrato de exemplo', () => {
     render(<TelaDoResultado parse={parse} teto={teto} onOutroExtrato={() => {}} />);
 
     const valores = [...document.querySelectorAll('span.whitespace-nowrap')];
+    for (const valor of valores) {
+      const rotulo = valor.parentElement!.textContent ?? '';
+      expect(rotulo, valor.textContent ?? '').toMatch(/estimado|lido do extrato|valor exato/);
+    }
+  });
+});
+
+/**
+ * O mesmo caminho com o extrato grande (21 vínculos, 21 páginas), que é o único fixture do
+ * repositório com competências **dentro** de 2021–2026: ele exercita mapa, filtro e dinheiro,
+ * e os números abaixo foram medidos no extrato real antes de virar fixture.
+ *
+ * Fixá-los aqui é o que impede o ciclo seguinte de mudar a conta sem perceber — e substitui a
+ * conferência no navegador por algo que roda sempre.
+ */
+describe('ponta a ponta com o extrato grande', () => {
+  afterEach(cleanup);
+
+  const parse = montarExtrato(grande as TextItem[]);
+  const teto = calcularTeto(parse.extrato, '2026-12-01');
+
+  it('os números do extrato real, como medidos', () => {
+    expect(parse.extrato.vinculos).toHaveLength(20);
+    expect(teto.competencias).toHaveLength(71);
+    expect(teto.ignoradasSemTabela).toHaveLength(425);
+    expect(teto.resumo.mesesAcimaDoTeto).toBe(16);
+
+    const estados = montarMapa(teto, {})
+      .flatMap((l) => l.celulas)
+      .reduce<Record<string, number>>((acc, c) => {
+        acc[c.estado] = (acc[c.estado] ?? 0) + 1;
+        return acc;
+      }, {});
+    // os 16 abertos nos três números que a tela antiga mostrava sem explicar a diferença
+    expect(estados.acimaNoPrazo).toBe(6);
+    expect(estados.acimaPrescrito).toBe(6);
+    expect(estados.acimaSemPedido).toBe(4);
+    expect(estados.dentroDoTeto).toBe(55);
+  });
+
+  it('a página renderiza o extrato grande sem NaN, com um alerta só', () => {
+    render(<TelaDoResultado parse={parse} teto={teto} onOutroExtrato={() => {}} />);
+    expect(document.body.textContent).not.toContain('NaN');
+    expect(document.body.textContent).not.toContain('undefined');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('com um mês aberto, todo valor em dinheiro ainda tem rótulo de natureza colado', () => {
+    render(<TelaDoResultado parse={parse} teto={teto} onOutroExtrato={() => {}} />);
+    // abrir um mês é o que faz as fontes pagadoras aparecerem: é lá que mora o valor por
+    // empregador, e era o caminho que a varredura deixava de ver
+    const acima = screen.getAllByRole('button', { name: /acima do teto/i })[0];
+    fireEvent.click(acima);
+    expect(screen.getAllByText(/Fontes? pagadora/).length).toBeGreaterThan(0);
+
+    const valores = [...document.querySelectorAll('span.whitespace-nowrap')];
+    expect(valores.length).toBeGreaterThan(0);
     for (const valor of valores) {
       const rotulo = valor.parentElement!.textContent ?? '';
       expect(rotulo, valor.textContent ?? '').toMatch(/estimado|lido do extrato|valor exato/);
