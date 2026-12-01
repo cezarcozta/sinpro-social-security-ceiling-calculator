@@ -453,6 +453,53 @@ describe('montarExtrato — cabeçalho de vínculos partido na quebra de página
   });
 });
 
+/**
+ * O CNIS lista benefícios na mesma tabela dos vínculos. Benefício não é salário de
+ * contribuição: quem se aposenta e volta a trabalhar contribui sobre o trabalho. A exclusão
+ * é a regra certa — o que precisava mudar é que ela saía como "não soubemos ler".
+ */
+const linhaBeneficio = (y: number, origem = 'Benefício'): [number, Celula[]] => [
+  y,
+  [[42, '21'], [67, '123.45678.90-1'], [139, '1880866371'], [287, origem],
+   [554, '42 - APOSENTADORIA POR TEMPO DE CONTRIBUICAO'], [651, '17/06/2019'], [702, '0 - ATIVO']],
+];
+/** `CABECALHO_VINCULO` tem y fixo; um segundo cabeçalho na mesma página precisa de outro. */
+const cabecalhoVinculo = (y: number): [number, Celula[]] => [y, CABECALHO_VINCULO[1]];
+
+describe('montarExtrato — linha de benefício', () => {
+  it('exclui o benefício do cálculo e diz que é um benefício', () => {
+    const { extrato: e, warnings: w } = montarExtrato(
+      extratoSintetico([
+        CABECALHO_VINCULO,
+        LINHA_VINCULO_CI,
+        [251, [[54, 'Contribuições']]],
+        cabecalhoProprio(267),
+        [290, [[43, '01/2022'], [120, '15/02/2022'], [200, '55,00'], [300, '1.100,00']]],
+        cabecalhoVinculo(330),
+        linhaBeneficio(350),
+        [400, [[54, 'Remunerações']]],
+        CABECALHO_CLT_TABELA(420),
+        [440, [[43, '03/2022'], [131, '2.500,00']]],
+      ]),
+    );
+    expect(e.vinculos.map((v) => v.seq)).toEqual([1]);
+    expect(w.map((a) => a.codigo)).toEqual(['BENEFICIO_IGNORADO']);
+    expect(w[0].detalhe).toContain('1 competência');
+  });
+
+  it('benefício sozinho ainda emite NENHUM_VINCULO', () => {
+    const { warnings: w } = montarExtrato(extratoSintetico([CABECALHO_VINCULO, linhaBeneficio(214)]));
+    expect(w.map((a) => a.codigo)).toEqual(['BENEFICIO_IGNORADO', 'NENHUM_VINCULO']);
+  });
+
+  it('grafia diferente de Benefício não é reconhecida, e isso vira aviso', () => {
+    const { warnings: w } = montarExtrato(
+      extratoSintetico([CABECALHO_VINCULO, linhaBeneficio(214, 'BENEFICIOS')]),
+    );
+    expect(w.map((a) => a.codigo)).toContain('LAYOUT_DESCONHECIDO');
+  });
+});
+
 describe('montarExtrato — bloco pulado', () => {
   it('diz quantas competências ficaram de fora quando o vínculo não pôde ser lido', () => {
     // Linha de vínculo sem seq: o vínculo é pulado, e com ele a tabela inteira. O aviso de

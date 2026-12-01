@@ -112,7 +112,13 @@ export type WarningCode =
    */
   | 'NENHUM_VINCULO'
   /** Há vínculos, mas nenhuma competência em nenhum deles. */
-  | 'NENHUMA_COMPETENCIA';
+  | 'NENHUMA_COMPETENCIA'
+  /**
+   * O extrato traz um benefício, que o CNIS lista junto dos vínculos. Ele é excluído de
+   * propósito: benefício não é salário de contribuição, e quem se aposenta e volta a
+   * trabalhar contribui sobre o trabalho. Não é "não soubemos ler".
+   */
+  | 'BENEFICIO_IGNORADO';
 
 export type ParseWarning = {
   codigo: WarningCode;

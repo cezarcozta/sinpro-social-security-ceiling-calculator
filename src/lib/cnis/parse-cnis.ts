@@ -30,6 +30,8 @@ const PARECE_VALOR = /\d,\d{2}/;
 /** Célula que tem só códigos de indicador, como "PSC-MEN-SM-EC103," ou "IREC-LC123, IREC-MEI". */
 const SO_INDICADORES = /^[A-Z][A-Z0-9-]*(,\s*[A-Z][A-Z0-9-]*)*,?$/;
 const MARCA_CNIS = 'CNIS - Cadastro Nacional de Informações Sociais';
+/** Valor de "Origem do Vínculo" que marca a linha como benefício, e não como trabalho. */
+const ORIGEM_BENEFICIO = 'Benefício';
 /**
  * Os três extratos do Meu INSS se identificam pelo título que imprimem, e é por aí que o
  * tipo é reconhecido — não pela falta de dado. "Relações Previdenciárias e Remunerações",
@@ -168,8 +170,26 @@ export function montarExtrato(itens: TextItem[]): ParseResult {
   // aviso só, com o tamanho do prejuízo, em vez de um aviso por linha ou de silêncio.
   let puladas: string[] = [];
   let paginaPulada = 0;
+  /** Bloco corrente é um benefício: muda o aviso que `fecharPuladas` emite. */
+  let beneficio: { seq: number; especie: string; pagina: number } | null = null;
 
   const fecharPuladas = () => {
+    if (beneficio) {
+      // Benefício não é salário de contribuição: as competências ficam de fora porque não
+      // devem entrar, não porque não soubemos ler. `BLOCO_PULADO` aqui seria mentira.
+      const quantas = puladas.length;
+      warnings.push({
+        codigo: 'BENEFICIO_IGNORADO',
+        pagina: beneficio.pagina,
+        seq: beneficio.seq,
+        detalhe:
+          `O vínculo ${beneficio.seq} é um benefício ("${beneficio.especie}"), não um vínculo de trabalho. ` +
+          `${quantas} competência(s) dele ficaram fora do cálculo do teto, porque benefício não é salário de contribuição.`,
+      });
+      beneficio = null;
+      puladas = [];
+      return;
+    }
     if (puladas.length === 0) return;
     warnings.push({
       codigo: 'BLOCO_PULADO',
@@ -204,7 +224,10 @@ export function montarExtrato(itens: TextItem[]): ParseResult {
 
     if (tipo === 'cabecalho-vinculo' || tipo === 'rotulo-secao' || tipo === 'fim') {
       fecharPendente();
-      fecharPuladas();
+      // O "Remunerações" do próprio benefício não fecha o bloco dele: a tabela que vem
+      // depois é do benefício, e é a contagem dela que o aviso precisa dar. O bloco só
+      // fecha no próximo cabeçalho de vínculo ou no fim.
+      if (!(beneficio && tipo === 'rotulo-secao')) fecharPuladas();
     }
 
     // 'ignorar' não muda estado: é o que permite a tabela continuar na página seguinte.
@@ -240,6 +263,16 @@ export function montarExtrato(itens: TextItem[]): ParseResult {
     if (estado.nome === 'aguardando-valores-vinculo') {
       const [celulas = {}] = celulasPorGrupo(linha, estado.colunas);
       const novo = construirVinculo(celulas, linha.page);
+      // O CNIS lista benefícios na mesma tabela dos vínculos, com `Benefício` em "Origem do
+      // Vínculo" e a espécie onde estaria o tipo de filiado. Reconhecer é o que separa
+      // "excluímos de propósito" de "não soubemos ler". Comparação exata: grafia diferente
+      // cai no caminho de baixo, que avisa — falhar aberto.
+      if (celulas['Origem do Vínculo'] === ORIGEM_BENEFICIO) {
+        beneficio = { seq: novo.seq, especie: novo.tipoFiliado, pagina: linha.page };
+        vinculo = null;
+        estado = { nome: 'pulando' };
+        continue;
+      }
       // seq e tipo de filiado são obrigatórios: sem eles não há chave de identificação nem classificação.
       if (novo.tipoFiliado === '' || novo.seq === 0) {
         // `avisar` leria o seq do vínculo corrente, que acabou de ser anulado: o seq que
