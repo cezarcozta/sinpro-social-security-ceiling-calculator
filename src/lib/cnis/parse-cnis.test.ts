@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extrairTextLayer } from './text-layer';
 import fixture from './__fixtures__/extrato-exemplo.textlayer.json';
+import fixtureGrande from './__fixtures__/extrato-grande.textlayer.json';
 import { montarExtrato } from './parse-cnis';
 import { CnisParseError, TIPO_FILIADO_CLT, type CnisExtrato, type TextItem, type VinculoRemunerado } from './types';
 
@@ -779,3 +780,22 @@ describe.skipIf(!Object.values(PDFS_REAIS).every((p) => existsSync(p)))(
     });
   },
 );
+
+/**
+ * O extrato de 21 vínculos, anonimizado. É ele que prova o conserto: antes, quatro vínculos
+ * se perdiam na quebra de página e um quinto, o benefício, saía como "não soubemos ler".
+ */
+describe('montarExtrato sobre o extrato de 21 vínculos', () => {
+  const { extrato: grande, warnings: avisosGrande } = montarExtrato(fixtureGrande as TextItem[]);
+
+  it('lê todos os vínculos de trabalho e exclui só o benefício', () => {
+    expect(grande.vinculos).toHaveLength(20);
+    expect(avisosGrande.filter((a) => a.codigo === 'LAYOUT_DESCONHECIDO')).toEqual([]);
+    expect(avisosGrande.filter((a) => a.codigo === 'BLOCO_PULADO')).toEqual([]);
+    expect(avisosGrande.filter((a) => a.codigo === 'BENEFICIO_IGNORADO')).toHaveLength(1);
+  });
+
+  it('nenhum tipo de filiado carrega fragmento de cabeçalho', () => {
+    for (const v of grande.vinculos) expect(v.tipoFiliado).not.toContain('Tipo Filiado no');
+  });
+});
