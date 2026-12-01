@@ -171,4 +171,75 @@ describe('derivarVeredito — o acumulado', () => {
     });
     expect(mesesComMultiplosVinculos).toBe(6);
   });
+
+  it('parte as competências acima do teto em quatro baldes que somam o total', () => {
+    const t = teto([
+      comp('01/2026', { excesso: 5000 }), // a pedir
+      comp('02/2026', { excesso: 0 }), // não passou do teto
+      comp('03/2026', { excesso: 3000, noPrazo: false }), // prescrito
+      comp('04/2026', { excesso: 7000 }), // reconferir, pela marca
+    ]);
+    const { acumulado } = derivarVeredito(t, { '04/2026': 'naoBate' });
+
+    expect(acumulado.mesesAcimaDoTeto).toBe(3);
+    expect(acumulado.mesesSemPedido).toBe(0);
+    expect(acumulado.mesesReconferir).toBe(1);
+    expect(acumulado.mesesPrescritos).toBe(1);
+    expect(acumulado.mesesAPedir).toBe(1);
+    expect(
+      acumulado.mesesSemPedido +
+        acumulado.mesesReconferir +
+        acumulado.mesesPrescritos +
+        acumulado.mesesAPedir,
+    ).toBe(acumulado.mesesAcimaDoTeto);
+  });
+
+  it('mês acima do teto sem retenção a maior é "sem pedido", não some da conta', () => {
+    // Cenário B: fonte única que já parou no teto. `excedeuTeto` é true, o dinheiro é zero.
+    const acima = { ...comp('05/2026', { excesso: 0 }), excedeuTeto: true };
+    const { acumulado } = derivarVeredito(teto([acima]), {});
+
+    expect(acumulado.mesesAcimaDoTeto).toBe(1);
+    expect(acumulado.mesesSemPedido).toBe(1);
+    expect(acumulado.mesesAPedir).toBe(0);
+  });
+
+  it('todos os meses com dinheiro marcados "não bate" zera o total e não quebra a partição', () => {
+    const t = teto([comp('01/2026', { excesso: 5000 }), comp('02/2026', { excesso: 2000 })]);
+    const { acumulado } = derivarVeredito(t, { '01/2026': 'naoBate', '02/2026': 'naoBate' });
+
+    expect(acumulado.totalAPedirCentavos).toBe(0);
+    expect(acumulado.competenciasAPedir).toEqual([]);
+    expect(acumulado.prazoMaisCurto).toBeUndefined();
+    expect(acumulado.mesesReconferir).toBe(2);
+    expect(acumulado.mesesReconferir).toBe(acumulado.mesesAcimaDoTeto);
+  });
+
+  it('competenciasAPedir sai em ordem cronológica, com o 13º depois de dezembro', () => {
+    const t = teto([
+      comp('13/2025', { excesso: 1000 }),
+      comp('07/2026', { excesso: 1000 }),
+      comp('12/2025', { excesso: 1000 }),
+    ]);
+    const { acumulado } = derivarVeredito(t, {});
+    expect(acumulado.competenciasAPedir).toEqual(['12/2025', '13/2025', '07/2026']);
+  });
+
+  it('prazoMaisCurto é o mês que vence primeiro entre os que dá para pedir', () => {
+    const cedo = comp('12/2021', { excesso: 804, urgente: true });
+    cedo.prescricao = { prescreveEm: '2027-01-20', noPrazo: true, diasRestantes: 50, urgente: true };
+    const tarde = comp('07/2026', { excesso: 1474 });
+
+    const { acumulado } = derivarVeredito(teto([tarde, cedo]), {});
+    expect(acumulado.prazoMaisCurto).toEqual({
+      competencia: '12/2021',
+      prescreveEm: '2027-01-20',
+      diasRestantes: 50,
+    });
+  });
+
+  it('mesesAvaliados conta as competências que o motor avaliou', () => {
+    const { acumulado } = derivarVeredito(teto([comp('01/2026'), comp('02/2026')]), {});
+    expect(acumulado.mesesAvaliados).toBe(2);
+  });
 });

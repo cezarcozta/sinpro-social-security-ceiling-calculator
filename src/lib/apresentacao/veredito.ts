@@ -39,6 +39,34 @@ export type Acumulado = {
   mesesPrescritos: number;
   mesesUrgentes: number;
   competenciasDivergentes: string[];
+
+  /**
+   * A partição das competências acima do teto, que existe porque 16 e 6 são números
+   * diferentes e a tela antiga os mostrava em lugares distintos sem nada explicando a
+   * diferença. Os quatro baldes somam exatamente `mesesAcimaDoTeto` — um teste de
+   * invariante fixa isso, para que a conta nunca desfeche na tela.
+   */
+
+  /** Competências avaliadas pelo motor. Denominador do funil. */
+  mesesAvaliados: number;
+  /**
+   * Toda competência com `excedeuTeto`, **sem desconto por marca**. Mesma razão de
+   * `mesesComMultiplosVinculos`: a marca do professor diz que o nosso **valor** está
+   * errado, não que o mês deixou de passar do teto.
+   */
+  mesesAcimaDoTeto: number;
+  /**
+   * Acima do teto, sem marca "não bate", e `retidoAMaiorCentavos === 0`: fonte pagadora
+   * única, que já parou no teto. Não há o que pedir — e dizer que não passou do teto
+   * seria mentira.
+   */
+  mesesSemPedido: number;
+  /** Acima do teto, com valor, marcados "não bate". Saem do total e voltam na conferência. */
+  mesesReconferir: number;
+  /** As competências de `mesesAPedir`, em ordem cronológica (13/AAAA depois de 12/AAAA). */
+  competenciasAPedir: string[];
+  /** Entre as de `competenciasAPedir`, a que vence primeiro. `undefined` se não há nenhuma. */
+  prazoMaisCurto: { competencia: string; prescreveEm: string; diasRestantes: number } | undefined;
 };
 
 export type Veredito = {
@@ -115,6 +143,31 @@ function derivarAcumulado(teto: ResultadoTeto, marcas: Marcas): Acumulado {
   const somar = (lista: ResultadoCompetencia[]) =>
     lista.reduce((total, c) => total + c.retidoAMaiorCentavos, 0);
 
+  // A partição, em ordem: marca primeiro, depois dinheiro, depois prazo. Aplicada só a quem
+  // passou do teto, e exaustiva — por isso `mesesAPedir` abaixo é o mesmo `noPrazo.length`
+  // de cima, não um segundo cálculo que poderia divergir dele.
+  const acimaDoTeto = teto.competencias.filter((c) => c.excedeuTeto);
+  const reconferir = acimaDoTeto.filter(divergente);
+  const semPedido = acimaDoTeto.filter((c) => !divergente(c) && !comValor(c));
+
+  // `ordinal` não serve aqui: ele colapsa o 13º em dezembro de propósito, porque mede
+  // distância no tempo para a janela da sangria. Para listar, o 13º vem **depois** de
+  // dezembro, como no mapa.
+  const paraListar = (competencia: string): number => {
+    const [mes, ano] = competencia.split('/');
+    return Number(ano) * 100 + Number(mes);
+  };
+  const emOrdem = [...noPrazo].sort(
+    (a, b) => paraListar(a.competencia) - paraListar(b.competencia),
+  );
+  // Empate de prazo fica com a primeira em ordem cronológica, porque `reduce` só troca em
+  // estritamente menor e a lista já vem ordenada.
+  const maisCurto = emOrdem.reduce<ResultadoCompetencia | undefined>(
+    (menor, c) =>
+      menor === undefined || c.prescricao.diasRestantes < menor.prescricao.diasRestantes ? c : menor,
+    undefined,
+  );
+
   return {
     totalAPedirCentavos: somar(noPrazo),
     mesesAPedir: noPrazo.length,
@@ -122,6 +175,17 @@ function derivarAcumulado(teto: ResultadoTeto, marcas: Marcas): Acumulado {
     mesesPrescritos: prescritas.length,
     mesesUrgentes: noPrazo.filter((c) => c.prescricao.urgente).length,
     competenciasDivergentes: teto.competencias.filter(divergente).map((c) => c.competencia),
+
+    mesesAvaliados: teto.competencias.length,
+    mesesAcimaDoTeto: acimaDoTeto.length,
+    mesesSemPedido: semPedido.length,
+    mesesReconferir: reconferir.length,
+    competenciasAPedir: emOrdem.map((c) => c.competencia),
+    prazoMaisCurto: maisCurto && {
+      competencia: maisCurto.competencia,
+      prescreveEm: maisCurto.prescricao.prescreveEm,
+      diasRestantes: maisCurto.prescricao.diasRestantes,
+    },
   };
 }
 
