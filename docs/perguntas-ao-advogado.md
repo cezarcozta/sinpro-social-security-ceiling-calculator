@@ -8,9 +8,9 @@
 
 --- MENSAGEM 1 ---
 
-Oi! Estou desenvolvendo uma ferramenta que lê o extrato CNIS e identifica meses em que a
+Estou desenvolvendo uma ferramenta que lê o extrato CNIS e identifica meses em que a
 soma das remunerações de múltiplos vínculos passou do teto do INSS, para estimar quanto foi
-retido a maior. Tudo roda no navegador do usuário, o PDF não sobe para servidor nenhum.
+retido a mais. Tudo roda no navegador do usuário, o PDF não sobe para servidor nenhum [ LGPD ].
 
 Antes de seguir, levantei o processo em fonte primária e queria te mostrar o que entendi e
 checar 4 pontos onde não me sinto seguro.
@@ -26,7 +26,7 @@ que ser renovada ao fim do período indicado ou ao fim do exercício, ou cancela
 for rescindido.
 
 2) *Recuperação (olha para trás).* É PER/DCOMP Web no e-CAC, tipo de crédito "Contribuição
-Previdenciária Indevida ou a Maior". Na aba Justificativa do Pedido, "Contribuição acima do
+Previdenciária Indevida ou a Mais". Na aba Justificativa do Pedido, "Contribuição acima do
 limite máximo (todas as categorias de segurados)" é uma das opções já listadas pela Receita.
 O roteiro oficial da Receita (versão 28/07/2026) diz que *não é possível informar mais de uma
 competência no mesmo PER/DCOMP* — então 5 anos de crédito podem virar até 60 pedidos
@@ -63,7 +63,7 @@ da OAB-RJ (empresa de tecnologia pode ser contratada pelo advogado, desde que n�
 atividade, não intermedeie clientela e não participe dos resultados econômicos). Estou
 pensando em três formatos e queria sua opinião sobre qual é seguro: (a) licença da ferramenta
 para escritório usar com os clientes dele, cobrada por uso e nunca por êxito; (b) ferramenta
-gratuita para o segurado, que gera o dossiê e leva a quem quiser; (c) convênio com entidade de
+gratuita para o assinante, que gera o dossiê e leva a quem quiser; (c) convênio com entidade de
 classe como benefício aos associados.
 
 Se puder, me diz também se o 13º tem teto próprio no mês do pagamento para esse cálculo, e se
