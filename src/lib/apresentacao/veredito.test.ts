@@ -6,7 +6,14 @@ import type { ResultadoCompetencia, ResultadoTeto } from '@/lib/teto';
 /** Competência mínima, só com o que o veredito olha. */
 function comp(
   competencia: string,
-  opcoes: { excesso?: number; noPrazo?: boolean; urgente?: boolean } = {},
+  opcoes: {
+    excesso?: number;
+    noPrazo?: boolean;
+    urgente?: boolean;
+    /** Sobrepõe o padrão `excesso > 0`. Existe para montar o caso que o motor produz de
+     *  verdade: ruído de arredondamento, com `retidoAMaior` de um centavo e teto intacto. */
+    excedeuTeto?: boolean;
+  } = {},
 ): ResultadoCompetencia {
   const excesso = opcoes.excesso ?? 0;
   return {
@@ -14,7 +21,7 @@ function comp(
     decimoTerceiro: competencia.startsWith('13/'),
     tetoCentavos: 847555,
     somaBaseCentavos: 900000,
-    excedeuTeto: excesso > 0,
+    excedeuTeto: opcoes.excedeuTeto ?? excesso > 0,
     baseExcedenteCentavos: excesso > 0 ? 52445 : 0,
     retidoCentavos: 90000,
     devidoCentavos: 90000 - excesso,
@@ -131,6 +138,9 @@ describe('derivarVeredito — a sangria atual', () => {
 });
 
 describe('derivarVeredito — o acumulado', () => {
+  // A igualdade vale para todo extrato sem ruído de arredondamento. O motor soma
+  // `retidoAMaiorCentavos` de toda competência; a tela soma só as que passaram do teto, e a
+  // diferença é no máximo um centavo por fonte — ver o teste do ruído mais abaixo.
   it('sem nenhuma marca, os totais recompostos são idênticos ao resumo do motor', () => {
     const { acumulado } = derivarVeredito(RESULTADO_GATILHOS, {});
     expect(acumulado.totalAPedirCentavos).toBe(RESULTADO_GATILHOS.resumo.totalAPedirCentavos);
@@ -236,6 +246,46 @@ describe('derivarVeredito — o acumulado', () => {
       prescreveEm: '2027-01-20',
       diasRestantes: 50,
     });
+  });
+
+  it('centavo de arredondamento sem passar do teto não vira mês a pedir', () => {
+    // O motor produz isto: duas fontes de prestador a 11% podem somar um centavo a mais que
+    // o devido sem a soma chegar perto do teto. Chamar isso de "mês acima do teto" imprime
+    // uma frase falsa e convida o professor a abrir um PER/DCOMP de R$ 0,01.
+    const ruido = comp('03/2026', { excesso: 1, excedeuTeto: false });
+    const { acumulado } = derivarVeredito(teto([ruido, comp('09/2026')]), {});
+
+    expect(acumulado.mesesAcimaDoTeto).toBe(0);
+    expect(acumulado.mesesAPedir).toBe(0);
+    expect(acumulado.totalAPedirCentavos).toBe(0);
+    expect(acumulado.competenciasAPedir).toEqual([]);
+  });
+
+  it('a partição nunca soma mais que os meses acima do teto, nem com ruído do motor', () => {
+    const t = teto([
+      comp('01/2026', { excesso: 5000 }),
+      comp('02/2026', { excesso: 1, excedeuTeto: false }),
+      comp('03/2026', { excesso: 2, excedeuTeto: false, noPrazo: false }),
+    ]);
+    const { acumulado } = derivarVeredito(t, {});
+
+    expect(
+      acumulado.mesesSemPedido +
+        acumulado.mesesReconferir +
+        acumulado.mesesPrescritos +
+        acumulado.mesesAPedir,
+    ).toBe(acumulado.mesesAcimaDoTeto);
+  });
+
+  it('empate de prazo fica com o mês mais antigo', () => {
+    const mesmo = { prescreveEm: '2027-01-20', noPrazo: true, diasRestantes: 50, urgente: true };
+    const antigo = comp('07/2022', { excesso: 1000 });
+    const novo = comp('07/2023', { excesso: 1000 });
+    antigo.prescricao = { ...mesmo };
+    novo.prescricao = { ...mesmo };
+
+    const { acumulado } = derivarVeredito(teto([novo, antigo]), {});
+    expect(acumulado.prazoMaisCurto?.competencia).toBe('07/2022');
   });
 
   it('mesesAvaliados conta as competências que o motor avaliou', () => {

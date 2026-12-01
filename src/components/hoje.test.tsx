@@ -104,7 +104,7 @@ describe('Hoje — a manchete é comandada pelo dinheiro', () => {
     );
 
     expect(screen.getByRole('heading').textContent).not.toContain('Não encontramos');
-    expect(screen.getByText(/29/)).toBeTruthy();
+    expect(screen.getAllByText(/29 meses/).length).toBeGreaterThan(0);
     // A explicação é o que impede o professor de achar que perdeu dinheiro.
     expect(screen.getByText(/Passar do teto não é o problema/i)).toBeTruthy();
   });
@@ -147,5 +147,66 @@ describe('Hoje — a manchete é comandada pelo dinheiro', () => {
     );
 
     expect(screen.getByRole('heading').textContent).toContain('pagando INSS a mais');
+  });
+});
+
+describe('Hoje — quando não há nada a pedir, o motivo tem que ser o certo', () => {
+  // A afirmação que só pode aparecer quando `mesesSemPedido > 0`.
+  const SEM_DESCONTO = /não houve desconto a mais/i;
+
+  it('com dinheiro só em meses prescritos, não diz que não houve desconto a mais', () => {
+    render(
+      <Hoje
+        sangria={{ tipo: 'recente', competencia: '06/2021' }}
+        acumulado={acumulado({
+          mesesAvaliados: 4,
+          mesesAcimaDoTeto: 3,
+          mesesSemPedido: 0,
+          mesesPrescritos: 3,
+          totalPrescritoCentavos: 189177,
+        })}
+        competencia={undefined}
+      />,
+    );
+
+    expect(screen.queryByText(SEM_DESCONTO)).toBeNull();
+    // O que importa para essa pessoa é que o dinheiro existiu e o prazo passou.
+    expect(screen.getByRole('heading').textContent).toMatch(/prazo para pedir de volta já venceu/i);
+    const paragrafo = screen.getByText(/1\.891,77/).closest('p');
+    expect(paragrafo?.textContent).toContain('3 meses');
+    expect(paragrafo?.textContent).toMatch(/houve. desconto a mais|houve desconto a mais/);
+    expect(paragrafo?.textContent).toMatch(/cinco anos já venceu/);
+  });
+
+  it('com todos os meses marcados "não bate", não diz que não houve desconto a mais', () => {
+    render(
+      <Hoje
+        sangria={{ tipo: 'nenhuma' }}
+        acumulado={acumulado({
+          mesesAvaliados: 3,
+          mesesAcimaDoTeto: 2,
+          mesesSemPedido: 0,
+          mesesReconferir: 2,
+          competenciasDivergentes: ['03/2026', '04/2026'],
+        })}
+        competencia={undefined}
+      />,
+    );
+
+    expect(screen.queryByText(SEM_DESCONTO)).toBeNull();
+    expect(screen.queryByText(/fora isso/i)).toBeNull();
+    expect(screen.getByText(/não bate/i)).toBeTruthy();
+  });
+
+  it('com fonte única de verdade, aí sim diz que não houve desconto a mais, e quantos', () => {
+    render(
+      <Hoje
+        sangria={{ tipo: 'nenhuma' }}
+        acumulado={acumulado({ mesesAvaliados: 62, mesesAcimaDoTeto: 29, mesesSemPedido: 29 })}
+        competencia={undefined}
+      />,
+    );
+
+    expect(screen.getByText(SEM_DESCONTO).textContent).toContain('29 meses');
   });
 });

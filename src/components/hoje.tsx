@@ -52,7 +52,11 @@ function tituloDe(caso: Caso, acumulado: Acumulado): string {
     case 'aPedir':
       return `Você passou do teto em ${meses(acumulado.mesesAPedir)} que ainda dá para pedir de volta`;
     case 'semPedido':
-      return 'Nada a pedir de volta — e isso não é erro de leitura';
+      // O dinheiro existiu e o prazo passou é uma notícia diferente de nunca ter havido
+      // dinheiro. Dar o mesmo título às duas esconde a única que ainda ensina algo.
+      return acumulado.mesesPrescritos > 0
+        ? 'Você passou do teto, mas o prazo para pedir de volta já venceu'
+        : 'Nada a pedir de volta — e isso não é erro de leitura';
     case 'limpo':
       return 'Não encontramos mês acima do teto';
   }
@@ -160,22 +164,49 @@ export function Hoje({
         </>
       )}
 
+      {/*
+        Um parágrafo por balde **não vazio**, e nunca um texto escrito para um balde
+        disparado pela união dos quatro. A versão anterior afirmava "em nenhum deles houve
+        desconto a mais" sempre que não havia o que pedir — inclusive num extrato onde
+        houve R$ 1.891,77 de desconto a mais que simplesmente prescreveu. A mesma página
+        dizia o contrário duas vezes logo abaixo, no funil e nas ações.
+      */}
       {caso === 'semPedido' && (
         <>
           <p className="mt-2 text-base">
             Em {meses(acumulado.mesesAcimaDoTeto)} dos {acumulado.mesesAvaliados} avaliados a
-            soma dos seus salários passou do teto do INSS. Em nenhum deles houve desconto a
-            mais: o desconto já parou no teto, como deveria.
+            soma dos seus salários passou do teto do INSS, e não há nada que dê para pedir de
+            volta hoje. Os motivos são estes:
           </p>
-          <p className="mt-3 text-base">
-            <strong>Passar do teto não é o problema.</strong> O problema é passar do teto com{' '}
-            <em>duas fontes pagadoras</em>, porque cada uma desconta sem saber da outra. Com
-            uma fonte só, ela desconta até o teto e para.
-          </p>
+
+          {acumulado.mesesSemPedido > 0 && (
+            <p className="mt-3 text-base">
+              Em {meses(acumulado.mesesSemPedido)} não houve desconto a mais — o desconto já
+              parou no teto, como deveria. <strong>Passar do teto não é o problema.</strong> O
+              problema é passar do teto com <em>duas fontes pagadoras</em> descontando, porque
+              cada uma desconta sem saber da outra. Se você recolheu por conta própria nesses
+              meses, confira também o bloco sobre o MEI mais abaixo: aquele valor segue outro
+              caminho.
+            </p>
+          )}
+
+          {acumulado.mesesPrescritos > 0 && (
+            <p className="mt-3 text-base">
+              Em {meses(acumulado.mesesPrescritos)} <strong>houve</strong> desconto a mais,{' '}
+              <Dinheiro
+                centavos={acumulado.totalPrescritoCentavos}
+                natureza="estimado"
+                elegibilidade="prescrito"
+              />
+              , mas o prazo de cinco anos já venceu e esse dinheiro não pode mais ser pedido.
+            </p>
+          )}
+
           {acumulado.mesesReconferir > 0 && (
             <p className="mt-3 text-base">
-              Fora isso, você marcou {meses(acumulado.mesesReconferir)} como divergentes da sua
-              leitura. Enquanto estiverem assim, eles não entram em nenhum total.
+              Em {meses(acumulado.mesesReconferir)} você disse que a nossa leitura{' '}
+              <strong>não bate</strong> com o seu extrato, então eles ficam fora de qualquer
+              total até você conferir.
             </p>
           )}
         </>

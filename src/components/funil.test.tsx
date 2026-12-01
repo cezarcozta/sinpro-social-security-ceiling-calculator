@@ -26,7 +26,10 @@ describe('Funil', () => {
       />,
     );
 
-    expect(screen.getByText(/uma fonte pagadora só/i)).toBeTruthy();
+    // Não pode afirmar "uma fonte pagadora só": o mesmo balde recebe o mês com MEI, que
+    // tem duas fontes e dinheiro — só que por outro rito, no bloco do MEI.
+    expect(screen.queryByText(/uma fonte pagadora só/i)).toBeNull();
+    expect(screen.getByText(/desconto já parou no teto/i)).toBeTruthy();
     expect(screen.getByText(/cinco anos já venceu/i)).toBeTruthy();
     // Os quatro baldes somam o total, e os cinco números têm que estar na tela.
     const numeros = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');

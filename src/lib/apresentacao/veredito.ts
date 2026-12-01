@@ -134,19 +134,30 @@ function derivarAcumulado(teto: ResultadoTeto, marcas: Marcas): Acumulado {
   const comValor = (c: ResultadoCompetencia) => c.retidoAMaiorCentavos > 0;
   const divergente = (c: ResultadoCompetencia) => marcas[c.competencia] === 'naoBate';
 
-  // Recomposto, nunca subtraído do `resumo` do motor: um teste de invariante exige que, sem
-  // marca nenhuma, o resultado daqui seja idêntico ao do motor. Se um dia divergirem, o
-  // teste quebra antes de a tela exibir um número que o motor não assina.
-  const consideradas = teto.competencias.filter((c) => comValor(c) && !divergente(c));
+  /**
+   * **Tudo** abaixo sai deste conjunto, e é o que torna a partição exata nos dois sentidos.
+   *
+   * Antes o dinheiro saía de `competencias.filter(comValor)` e a contagem de
+   * `competencias.filter(excedeuTeto)`, dois conjuntos diferentes — e eles divergem de
+   * verdade: a cascata arredonda por fonte, então duas guias de prestador a 11% podem somar
+   * um centavo a mais que o devido **sem a soma chegar perto do teto**. Com os conjuntos
+   * separados, esse centavo virava "1 mês acima do teto a pedir", a tela afirmava que duas
+   * fontes passaram do teto num mês de R$ 2.000, e convidava a abrir um PER/DCOMP de R$ 0,01.
+   *
+   * `retidoAMaior > 0` sem `excedeuTeto` é ruído de arredondamento, nunca dinheiro: sem
+   * passar do teto, retido e devido só diferem pelo centavo da divisão. Fica de fora.
+   */
+  const acimaDoTeto = teto.competencias.filter((c) => c.excedeuTeto);
+
+  const consideradas = acimaDoTeto.filter((c) => comValor(c) && !divergente(c));
   const noPrazo = consideradas.filter((c) => c.prescricao.noPrazo);
   const prescritas = consideradas.filter((c) => !c.prescricao.noPrazo);
   const somar = (lista: ResultadoCompetencia[]) =>
     lista.reduce((total, c) => total + c.retidoAMaiorCentavos, 0);
 
-  // A partição, em ordem: marca primeiro, depois dinheiro, depois prazo. Aplicada só a quem
-  // passou do teto, e exaustiva — por isso `mesesAPedir` abaixo é o mesmo `noPrazo.length`
-  // de cima, não um segundo cálculo que poderia divergir dele.
-  const acimaDoTeto = teto.competencias.filter((c) => c.excedeuTeto);
+  // A partição, em ordem: marca primeiro, depois dinheiro, depois prazo. Os quatro baldes
+  // saem todos de `acimaDoTeto`, então somam exatamente `acimaDoTeto.length` por construção
+  // — e `mesesAPedir` abaixo é o mesmo `noPrazo.length`, não um segundo cálculo.
   const reconferir = acimaDoTeto.filter(divergente);
   const semPedido = acimaDoTeto.filter((c) => !divergente(c) && !comValor(c));
 

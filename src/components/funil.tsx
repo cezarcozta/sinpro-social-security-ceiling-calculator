@@ -36,10 +36,13 @@ export function Funil({ acumulado }: { acumulado: Acumulado }): ReactNode {
       chave: 'semPedido',
       sinal: '−',
       valor: acumulado.mesesSemPedido,
+      // Não afirma "uma fonte pagadora só": este balde recebe também o mês com guia de MEI
+      // acima do teto, que tem duas fontes e dinheiro — só que por outro rito, e o achado
+      // `MEI_DAS_INDEVIDO` tem bloco próprio na página.
       texto: (
         <>
-          passaram do teto mas <strong>não geraram desconto a mais</strong> — uma fonte
-          pagadora só, que já parou no teto
+          passaram do teto mas <strong>não geraram desconto a mais</strong> — o desconto já
+          parou no teto
         </>
       ),
     },
