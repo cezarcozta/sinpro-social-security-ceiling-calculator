@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { Dinheiro } from './dinheiro';
+import { Dinheiro, rotuloDe } from './dinheiro';
 
 afterEach(cleanup);
 
@@ -38,5 +38,53 @@ describe('Dinheiro', () => {
   it('o número não quebra em duas linhas', () => {
     render(<Dinheiro centavos={100000000} natureza="estimado" elegibilidade="noPrazo" />);
     expect(screen.getByText('R$ 1.000.000,00').className).toContain('whitespace-nowrap');
+  });
+
+  it('cabeçalho já disse tudo: a célula fica só com o número', () => {
+    render(
+      <Dinheiro
+        centavos={695902}
+        natureza="exato"
+        elegibilidade="naoSeAplica"
+        rotuladoPor={{ natureza: 'exato', elegibilidade: 'naoSeAplica' }}
+      />,
+    );
+    expect(screen.getByText('R$ 6.959,02')).toBeTruthy();
+    expect(screen.queryByText(/exato/i)).toBeNull();
+  });
+
+  it('elegibilidade divergente reaparece sozinha, sem o ponto do meio', () => {
+    render(
+      <Dinheiro
+        centavos={1474}
+        natureza="estimado"
+        elegibilidade="noPrazo"
+        rotuladoPor={{ natureza: 'estimado', elegibilidade: 'naoSeAplica' }}
+      />,
+    );
+    expect(screen.getByText('no prazo')).toBeTruthy();
+    expect(screen.queryByText(/estimado/i)).toBeNull();
+  });
+
+  it('natureza divergente reaparece inteira', () => {
+    render(
+      <Dinheiro
+        centavos={300000}
+        natureza="lido"
+        elegibilidade="naoSeAplica"
+        rotuladoPor={{ natureza: 'estimado', elegibilidade: 'naoSeAplica' }}
+      />,
+    );
+    expect(screen.getByText(/lido do extrato/i)).toBeTruthy();
+  });
+
+  it('sem rotuladoPor, nada muda', () => {
+    render(<Dinheiro centavos={5878} natureza="estimado" elegibilidade="noPrazo" />);
+    expect(screen.getByText(/estimado · no prazo/i)).toBeTruthy();
+  });
+
+  it('rotuloDe monta o texto que o cabeçalho vai imprimir', () => {
+    expect(rotuloDe('exato', 'naoSeAplica')).toBe('valor exato');
+    expect(rotuloDe('estimado', 'noPrazo')).toBe('estimado · no prazo');
   });
 });

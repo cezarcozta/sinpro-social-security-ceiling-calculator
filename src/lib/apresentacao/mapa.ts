@@ -1,4 +1,4 @@
-import type { ResultadoCompetencia, ResultadoTeto } from '@/lib/teto';
+import { VIGENCIAS, type ResultadoCompetencia, type ResultadoTeto, type TabelaVigencia } from '@/lib/teto';
 import { agruparPorAno, type GrupoAno } from './anos';
 import type { Marca, Marcas } from './veredito';
 
@@ -107,4 +107,40 @@ export function montarMapa(teto: ResultadoTeto, marcas: Marcas): LinhaAno[] {
  */
 export function anoInicial(linhas: LinhaAno[]): number | undefined {
   return (linhas.find((l) => l.mesesAcimaDoTeto > 0) ?? linhas[0])?.ano;
+}
+
+/**
+ * O teto do ano, quando há um só — e `null` quando não há.
+ *
+ * "O teto é anual" é falso no modelo: `teto/tabelas.ts` resolve a vigência por
+ * **competência**, e 2023 já tem duas (a de maio mexeu na primeira faixa, não no teto).
+ * Enunciar "Teto de AAAA: R$ X por mês" num ano de dois tetos seria afirmação falsa na
+ * tela — pior que a coluna repetida que o enunciado veio substituir.
+ *
+ * Por isso a pergunta é feita às **vigências do ano civil**, não aos meses lidos: um
+ * extrato que cobre só o primeiro semestre de um ano cuja tabela mudou em julho concorda
+ * consigo mesmo e ainda assim não autoriza a frase, que fala do ano inteiro.
+ *
+ * Ano sem mês avaliado devolve `null`: não há linha a encimar.
+ */
+export function tetoUnicoDoAno(
+  linha: LinhaAno,
+  vigencias: readonly TabelaVigencia[] = VIGENCIAS,
+): number | null {
+  if (linha.meses.length === 0) return null;
+
+  // Os meses lidos primeiro: se eles já discordam entre si, não há o que enunciar.
+  const lidos = new Set(linha.meses.map((m) => m.tetoCentavos));
+  if (lidos.size !== 1) return null;
+
+  // E o ano civil inteiro: a de janeiro (a última que começou até lá, que pode ser de um
+  // ano anterior) mais as que entrarem no correr do ano.
+  const janeiro = `${linha.ano}-01`;
+  const emVigor = [
+    ...vigencias.filter((v) => v.vigencia <= janeiro).slice(-1),
+    ...vigencias.filter((v) => v.vigencia > janeiro && v.vigencia < `${linha.ano + 1}-01`),
+  ];
+  const tetos = new Set(emVigor.map((v) => v.tetoCentavos));
+
+  return tetos.size === 1 ? [...tetos][0] : null;
 }

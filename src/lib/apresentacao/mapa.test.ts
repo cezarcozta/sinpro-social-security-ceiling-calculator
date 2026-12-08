@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { anoInicial, estadoDaCompetencia, montarMapa } from './mapa';
+import { anoInicial, estadoDaCompetencia, montarMapa, tetoUnicoDoAno } from './mapa';
 import { RESULTADO_GATILHOS, RESULTADO_VAZIO } from './__fixtures__/gatilhos';
-import type { ResultadoCompetencia, ResultadoTeto } from '@/lib/teto';
+import { VIGENCIAS, type ResultadoCompetencia, type ResultadoTeto, type TabelaVigencia } from '@/lib/teto';
 
 const de = (competencia: string): ResultadoCompetencia =>
   RESULTADO_GATILHOS.competencias.find((c) => c.competencia === competencia)!;
@@ -129,5 +129,39 @@ describe('anoInicial', () => {
 
   it('sem competência avaliada nenhuma, não há ano', () => {
     expect(anoInicial(montarMapa(RESULTADO_VAZIO, {}))).toBeUndefined();
+  });
+});
+
+describe('tetoUnicoDoAno', () => {
+  const linhaDe = (ano: number) => montarMapa(RESULTADO_GATILHOS, {}).find((l) => l.ano === ano)!;
+
+  it('ano com um teto só devolve o teto', () => {
+    const linha = linhaDe(2024);
+    expect(tetoUnicoDoAno(linha)).toBe(linha.meses[0].tetoCentavos);
+  });
+
+  it('ano com dois tetos devolve null', () => {
+    const linha = linhaDe(2024);
+    const misturado = {
+      ...linha,
+      meses: [linha.meses[0], { ...linha.meses[1], tetoCentavos: 999999 }],
+    };
+    expect(tetoUnicoDoAno(misturado)).toBeNull();
+  });
+
+  // Achado da revisão: a frase impressa é "Teto de AAAA: R$ X por mês", sobre o ano
+  // **inteiro**. Se o extrato cobre só parte de um ano cujo teto mudou no meio, concordar
+  // com os meses lidos não basta: a frase afirmaria o que não vale para os meses ausentes.
+  it('ano cujo teto muda no meio devolve null mesmo lendo só um lado da mudança', () => {
+    const vigenciaNova: TabelaVigencia = { ...VIGENCIAS[0], vigencia: '2021-07', tetoCentavos: 999999 };
+    const so1oSemestre = {
+      ...linhaDe(2021),
+      meses: linhaDe(2021).meses.filter((m) => Number(m.competencia.slice(0, 2)) <= 6),
+    };
+    expect(tetoUnicoDoAno(so1oSemestre, [...VIGENCIAS, vigenciaNova])).toBeNull();
+  });
+
+  it('ano sem mês avaliado devolve null', () => {
+    expect(tetoUnicoDoAno({ ...linhaDe(2024), meses: [] })).toBeNull();
   });
 });

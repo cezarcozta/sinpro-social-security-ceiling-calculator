@@ -112,11 +112,20 @@ describe('ponta a ponta com o extrato grande', () => {
     fireEvent.click(acima);
     expect(screen.getAllByText(/Fontes? pagadora/).length).toBeGreaterThan(0);
 
+    // O rótulo é da célula **ou** da coluna: na tabela do ano a natureza subiu para o
+    // cabeçalho, e é ele que diz o que os números daquela coluna são. A §9 continua valendo
+    // na varredura inteira — nenhum valor fica sem quem o explique.
+    const natureza = /estimado|lido do extrato|valor exato/;
     const valores = [...document.querySelectorAll('span.whitespace-nowrap')];
     expect(valores.length).toBeGreaterThan(0);
     for (const valor of valores) {
-      const rotulo = valor.parentElement!.textContent ?? '';
-      expect(rotulo, valor.textContent ?? '').toMatch(/estimado|lido do extrato|valor exato/);
+      if (natureza.test(valor.parentElement!.textContent ?? '')) continue;
+
+      const celula = valor.closest('td');
+      const tabela = celula?.closest('table');
+      expect(celula, valor.textContent ?? '').not.toBeNull();
+      const cabecalho = tabela!.querySelectorAll('thead th')[celula!.cellIndex];
+      expect(cabecalho?.textContent ?? '', valor.textContent ?? '').toMatch(natureza);
     }
   });
 });

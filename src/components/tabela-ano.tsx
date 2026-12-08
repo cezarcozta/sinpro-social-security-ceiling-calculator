@@ -2,9 +2,9 @@ import { Fragment, type ReactNode } from 'react';
 import type { ResultadoCompetencia } from '@/lib/teto';
 import { textoDivergencia } from '@/lib/apresentacao/divergencia';
 import type { FontePagadora } from '@/lib/apresentacao/fontes';
-import type { Celula, LinhaAno } from '@/lib/apresentacao/mapa';
+import { tetoUnicoDoAno, type Celula, type LinhaAno } from '@/lib/apresentacao/mapa';
 import type { Marca, Marcas } from '@/lib/apresentacao/veredito';
-import { Dinheiro } from './dinheiro';
+import { Dinheiro, rotuloDe, type Declaracao } from './dinheiro';
 
 /**
  * A tabela do ano, mês a mês, com o mês aberto expandido: a metade de baixo da tela
@@ -66,7 +66,7 @@ function DetalheDoMes({
   const { competencia, prescricao } = mes;
 
   return (
-    <fieldset className="flex flex-col gap-2 px-1 py-2">
+    <fieldset className="my-1 flex flex-col gap-2 border-l-2 border-neutral-300 py-2 pr-1 pl-4">
       <legend className="px-1 font-medium">Competência {competencia}</legend>
 
       {mes.decimoTerceiro && (
@@ -147,6 +147,35 @@ function DetalheDoMes({
 }
 
 /**
+ * As colunas de dinheiro, declaradas **uma vez**: o `<th>` imprime a natureza e a célula
+ * recebe a mesma declaração em `rotuladoPor`, então cabeçalho e célula não têm como
+ * divergir por descuido. É o que permite tirar "valor exato" de dentro de trinta células
+ * sem afrouxar a §9 — o número continua dizendo o que é, só que uma vez por coluna.
+ *
+ * Soma, Teto e Acima do teto são sempre aritmética do motor; Pago a mais é sempre
+ * estimativa. O que varia de mês para mês é só a elegibilidade, e por isso ela continua
+ * saindo na célula.
+ *
+ * **Daqui em diante o `<thead>` faz parte da garantia da §9**: ele é o rótulo de trinta
+ * números. Nunca escondê-lo — nem com `no-print`, nem por rolagem que o tire da tela sem
+ * `sticky`. Há teste prendendo o caso da impressão.
+ */
+const COLUNAS = {
+  soma: { titulo: 'Soma do mês', declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' } },
+  teto: { titulo: 'Teto', declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' } },
+  acima: {
+    titulo: 'Acima do teto',
+    declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' },
+  },
+  pago: {
+    titulo: 'Pago a mais',
+    declaracao: { natureza: 'estimado', elegibilidade: 'naoSeAplica' },
+  },
+} satisfies Record<string, { titulo: string; declaracao: Declaracao }>;
+
+const ORDEM = ['soma', 'teto', 'acima', 'pago'] as const;
+
+/**
  * A faixa da esquerda. Vermelha quando há excesso, cinza quando o excesso prescreveu — e
  * nunca sozinha: a situação também está em texto na linha e no `aria-label` do mapa.
  */
@@ -180,6 +209,12 @@ export function TabelaAno({
 }): ReactNode {
   const porCompetencia = new Map(linha.celulas.map((c) => [c.competencia, c]));
 
+  /* O teto só sai da grade quando é um só no ano: doze repetições idênticas são ruído, mas
+     enunciar um teto que não vale para todos os meses seria afirmação falsa. */
+  const tetoDoAno = tetoUnicoDoAno(linha);
+  const colunas = ORDEM.filter((chave) => chave !== 'teto' || tetoDoAno === null);
+  const temDecimoTerceiro = linha.meses.some((m) => m.competencia.startsWith('13/'));
+
   return (
     <div className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">
@@ -205,24 +240,31 @@ export function TabelaAno({
         </span>
       </p>
 
+      {tetoDoAno !== null && (
+        <p className="flex flex-wrap items-baseline gap-x-2 border-b border-neutral-200 pb-2 text-base">
+          <span>Teto de {linha.ano}:</span>
+          <Dinheiro centavos={tetoDoAno} natureza="exato" elegibilidade="naoSeAplica" />
+          <span>por mês.{temDecimoTerceiro ? ' O 13º tem teto próprio.' : ''}</span>
+        </p>
+      )}
+
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-neutral-300 text-sm">
-            <th scope="col" className="py-1 pl-2 font-medium">
+            <th scope="col" className="py-1 pr-4 pl-2 font-medium">
               Mês
             </th>
-            <th scope="col" className="py-1 font-medium">
-              Soma do mês
-            </th>
-            <th scope="col" className="py-1 font-medium">
-              Teto
-            </th>
-            <th scope="col" className="py-1 font-medium">
-              Acima do teto
-            </th>
-            <th scope="col" className="py-1 font-medium">
-              Pago a mais
-            </th>
+            {colunas.map((chave) => {
+              const { titulo, declaracao } = COLUNAS[chave];
+              return (
+                <th key={chave} scope="col" className="py-1 pr-4 text-right font-medium">
+                  {titulo}
+                  <span className="block text-sm font-normal text-neutral-700">
+                    {rotuloDe(declaracao.natureza, declaracao.elegibilidade)}
+                  </span>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -233,8 +275,12 @@ export function TabelaAno({
 
             return (
               <Fragment key={mes.competencia}>
-                <tr className={`border-b border-neutral-200 align-baseline ${faixa}`}>
-                  <td className="py-1 pl-2">
+                <tr
+                  className={`border-b border-neutral-200 align-baseline ${faixa} ${
+                    aberto ? 'bg-neutral-100' : ''
+                  }`}
+                >
+                  <td className="py-1 pr-4 pl-2">
                     <button
                       type="button"
                       aria-expanded={aberto}
@@ -255,49 +301,67 @@ export function TabelaAno({
                   {/* Os quatro números ficam na linha **sempre**, aberta ou fechada: o mês que
                       o professor abre é justamente o que ele está conferindo contra o PDF, e
                       era o único que perdia teto, excesso e pago a mais. O papel também. */}
-                  <td className="py-1">
+                  <td className="py-1 pr-4 text-right">
                     <Dinheiro
                       centavos={mes.somaBaseCentavos}
                       natureza="exato"
                       elegibilidade="naoSeAplica"
+                      rotuladoPor={COLUNAS.soma.declaracao}
                     />
                   </td>
-                  <td className="py-1">
-                    <Dinheiro
-                      centavos={mes.tetoCentavos}
-                      natureza="exato"
-                      elegibilidade="naoSeAplica"
-                    />
-                  </td>
-                  <td className="py-1">
-                    {mes.excedeuTeto ? (
+                  {tetoDoAno === null && (
+                    <td className="py-1 pr-4 text-right">
                       <Dinheiro
-                        centavos={mes.baseExcedenteCentavos}
+                        centavos={mes.tetoCentavos}
                         natureza="exato"
                         elegibilidade="naoSeAplica"
+                        rotuladoPor={COLUNAS.teto.declaracao}
                       />
-                    ) : (
-                      <span className="text-sm text-neutral-700">dentro do teto</span>
-                    )}
-                  </td>
-                  <td className="py-1">
-                    {mes.retidoAMaiorCentavos > 0 ? (
-                      <Dinheiro
-                        centavos={mes.retidoAMaiorCentavos}
-                        natureza="estimado"
-                        elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
-                      />
-                    ) : (
-                      <span className="text-sm text-neutral-700">
-                        {mes.excedeuTeto ? 'nada a pedir' : '—'}
-                      </span>
-                    )}
-                  </td>
+                    </td>
+                  )}
+                  {/* As duas colunas só fundem quando **nenhuma** das duas tem valor: aí
+                      diziam a mesma coisa duas vezes ("dentro do teto" e "—"), onze vezes
+                      por ano. Havendo qualquer valor, as duas células ficam — inclusive no
+                      mês sem excesso cujo `retidoAMaiorCentavos` é positivo por resíduo de
+                      arredondamento da cascata, que entra no total do ano e precisa poder
+                      ser reconciliado aqui. */}
+                  {mes.excedeuTeto || mes.retidoAMaiorCentavos > 0 ? (
+                    <>
+                      <td className="py-1 pr-4 text-right">
+                        {mes.excedeuTeto ? (
+                          <Dinheiro
+                            centavos={mes.baseExcedenteCentavos}
+                            natureza="exato"
+                            elegibilidade="naoSeAplica"
+                            rotuladoPor={COLUNAS.acima.declaracao}
+                          />
+                        ) : (
+                          <span className="text-sm text-neutral-700">dentro do teto</span>
+                        )}
+                      </td>
+                      <td className="py-1 pr-4 text-right">
+                        {mes.retidoAMaiorCentavos > 0 ? (
+                          <Dinheiro
+                            centavos={mes.retidoAMaiorCentavos}
+                            natureza="estimado"
+                            elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
+                            rotuladoPor={COLUNAS.pago.declaracao}
+                          />
+                        ) : (
+                          <span className="text-sm text-neutral-700">nada a pedir</span>
+                        )}
+                      </td>
+                    </>
+                  ) : (
+                    <td colSpan={2} className="py-1 pr-4 text-right text-sm text-neutral-700">
+                      dentro do teto
+                    </td>
+                  )}
                 </tr>
 
                 {aberto && (
-                  <tr className={`border-b border-neutral-200 ${faixa}`}>
-                    <td colSpan={5} className="py-1">
+                  <tr className={`border-b border-neutral-200 bg-neutral-100 ${faixa}`}>
+                    <td colSpan={colunas.length + 1} className="py-1">
                       <DetalheDoMes
                         mes={mes}
                         fontes={fontes.get(mes.competencia) ?? []}
