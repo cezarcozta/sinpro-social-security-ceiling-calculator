@@ -27,6 +27,30 @@ function dataBr(iso: string): string {
   return `${dia}/${mes}/${ano}`;
 }
 
+const MESES_PT = [
+  'JAN',
+  'FEV',
+  'MAR',
+  'ABR',
+  'MAI',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SET',
+  'OUT',
+  'NOV',
+  'DEZ',
+] as const;
+
+/** `"07/2026"` → `"JUL/2026"`; `"13/2024"` → `"13º/2024"`. A chave interna continua `MM/AAAA`. */
+export function rotuloCompetencia(competencia: string): string {
+  const [mes, ano] = competencia.split('/');
+  const n = Number(mes);
+  if (n === 13) return `13º/${ano}`;
+  if (n >= 1 && n <= 12) return `${MESES_PT[n - 1]}/${ano}`;
+  return competencia;
+}
+
 const MARCA = { bate: '✓', naoBate: '✗' } as const;
 
 function Fonte({ fonte }: { fonte: FontePagadora }): ReactNode {
@@ -67,7 +91,7 @@ function DetalheDoMes({
 
   return (
     <fieldset className="my-1 flex flex-col gap-2 border-l-2 border-neutral-300 py-2 pr-1 pl-4">
-      <legend className="px-1 font-medium">Competência {competencia}</legend>
+      <legend className="px-1 font-medium">Competência {rotuloCompetencia(competencia)}</legend>
 
       {mes.decimoTerceiro && (
         <p className="text-sm text-neutral-800">
@@ -285,9 +309,9 @@ export function TabelaAno({
                       type="button"
                       aria-expanded={aberto}
                       onClick={() => onAbrir(mes.competencia)}
-                      className="font-medium tabular-nums underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                      className="font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                     >
-                      {mes.competencia}
+                      {rotuloCompetencia(mes.competencia)}
                     </button>
                     {marca && (
                       <span

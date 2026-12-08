@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { TabelaAno } from './tabela-ano';
+import { rotuloCompetencia, TabelaAno } from './tabela-ano';
 import { montarMapa } from '@/lib/apresentacao/mapa';
 import type { FontePagadora } from '@/lib/apresentacao/fontes';
 import type { Marcas } from '@/lib/apresentacao/veredito';
 import { RESULTADO_GATILHOS } from '@/lib/apresentacao/__fixtures__/gatilhos';
+
+/** Botão do mês pelo rótulo visível (`AGO/2024`), a partir da chave interna (`08/2024`). */
+const botaoDoMes = (competencia: string) =>
+  screen.getByRole('button', { name: rotuloCompetencia(competencia) });
 
 afterEach(cleanup);
 
@@ -52,21 +56,19 @@ function montar({
 }
 
 const linhasDeMes = () =>
-  screen.getAllByRole('button', { name: /\d\d\/\d{4}/ }).map((b) => b.textContent);
+  screen.getAllByRole('button', { name: /\/\d{4}/ }).map((b) => b.textContent);
 
 /** O enunciado do teto do ano; `null` quando o ano tem mais de um teto. */
 const enunciado = () =>
   [...document.querySelectorAll('p')].find((p) => /^Teto de \d{4}:/.test(p.textContent ?? '')) ??
   null;
 
-const classeDaLinha = (competencia: string) =>
-  screen.getByRole('button', { name: new RegExp(competencia.replace('/', '\\/')) }).closest('tr')!
-    .className;
+const classeDaLinha = (competencia: string) => botaoDoMes(competencia).closest('tr')!.className;
 
 describe('TabelaAno', () => {
   it('uma linha por mês avaliado, em ordem crescente, com o 13º no fim', () => {
     montar({ ano: 2024 });
-    expect(linhasDeMes()).toEqual(['08/2024', '12/2024', '13/2024']);
+    expect(linhasDeMes()).toEqual(['AGO/2024', 'DEZ/2024', '13º/2024']);
   });
 
   // 2024 tem um teto só, então a coluna Teto virou enunciado (ver os testes do enunciado).
@@ -89,7 +91,7 @@ describe('TabelaAno', () => {
 
   it('a célula não repete o que o cabeçalho já disse', () => {
     montar({ ano: 2024 });
-    const linha = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    const linha = botaoDoMes('08/2024').closest('tr')!;
     expect(linha.textContent).toContain('R$ 9.500,00');
     expect(linha.textContent).not.toMatch(/valor exato/);
   });
@@ -98,26 +100,26 @@ describe('TabelaAno', () => {
   it('o mês prescrito ainda diz "prescrito" na célula', () => {
     montar({ ano: 2021 });
     expect(
-      screen.getByRole('button', { name: /02\/2021/ }).closest('tr')!.textContent,
+      botaoDoMes('02/2021').closest('tr')!.textContent,
     ).toMatch(/prescrito/);
   });
 
   it('o mês no prazo diz "no prazo" na célula', () => {
     montar({ ano: 2026 });
     expect(
-      screen.getByRole('button', { name: /09\/2026/ }).closest('tr')!.textContent,
+      botaoDoMes('09/2026').closest('tr')!.textContent,
     ).toMatch(/no prazo/);
   });
 
   it('o mês não encosta na soma', () => {
     montar({ ano: 2024 });
-    const td = screen.getByRole('button', { name: /08\/2024/ }).closest('td')!;
+    const td = botaoDoMes('08/2024').closest('td')!;
     expect(td.className).toMatch(/pr-4|px-/);
   });
 
   it('o mês fechado mostra a marca de conferido, e nenhum radio', () => {
     montar({ ano: 2024, marcas: { '08/2024': 'bate' }, competenciaAberta: undefined });
-    expect(screen.getByRole('row', { name: /08\/2024/ }).textContent).toContain('✓');
+    expect(screen.getByRole('row', { name: /AGO\/2024/ }).textContent).toContain('✓');
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });
 
@@ -128,7 +130,7 @@ describe('TabelaAno', () => {
 
   it('clicar na linha pede para abrir aquele mês', () => {
     const { onAbrir } = montar({ ano: 2024 });
-    fireEvent.click(screen.getByRole('button', { name: /08\/2024/ }));
+    fireEvent.click(botaoDoMes('08/2024'));
     expect(onAbrir).toHaveBeenCalledWith('08/2024');
   });
 
@@ -136,7 +138,7 @@ describe('TabelaAno', () => {
   // mês que o professor abriu para conferir contra o PDF, e justamente o que o papel precisa.
   it('o mês aberto continua mostrando os números da linha', () => {
     montar({ ano: 2024, competenciaAberta: '08/2024' });
-    const linha = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    const linha = botaoDoMes('08/2024').closest('tr')!;
     expect(linha.textContent).toContain('R$ 9.500,00');
     expect(linha.textContent).toContain('R$ 1.713,98');
     expect(linha.textContent).toContain('R$ 58,78');
@@ -148,7 +150,7 @@ describe('TabelaAno', () => {
     montar({ ano: 2024, competenciaAberta: '08/2024' });
     expect(screen.getAllByRole('row')[0].querySelectorAll('th')).toHaveLength(4);
     expect(screen.getByText(/Fontes pagadoras/).closest('tr')).not.toBe(
-      screen.getByRole('button', { name: /08\/2024/ }).closest('tr'),
+      botaoDoMes('08/2024').closest('tr'),
     );
   });
 
@@ -195,7 +197,7 @@ describe('TabelaAno', () => {
     montar({ ano: 2024, competenciaAberta: '13/2024' });
     // "teto próprio" aparece duas vezes na tela: no enunciado do ano e aqui. Este teste é
     // sobre o detalhe do mês, que é onde o professor lê a explicação inteira.
-    const detalhe = screen.getByText('Competência 13/2024').closest('tr')!;
+    const detalhe = screen.getByText('Competência 13º/2024').closest('tr')!;
     expect(detalhe.textContent).toMatch(/teto próprio/i);
   });
 
@@ -306,7 +308,7 @@ describe('TabelaAno', () => {
 
   it('mês dentro do teto diz isso uma vez só, numa célula fundida', () => {
     montar({ ano: 2024 });
-    const linha = screen.getByRole('button', { name: /12\/2024/ }).closest('tr')!;
+    const linha = botaoDoMes('12/2024').closest('tr')!;
     const fundida = [...linha.querySelectorAll('td')].find((td) => td.colSpan === 2)!;
     expect(fundida.textContent).toBe('dentro do teto');
     expect(linha.textContent).not.toContain('—');
@@ -326,7 +328,7 @@ describe('TabelaAno', () => {
         onMarcar={vi.fn()}
       />,
     );
-    const linhaDoMes = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    const linhaDoMes = botaoDoMes('08/2024').closest('tr')!;
     expect(linhaDoMes.textContent).toContain('nada a pedir');
     expect([...linhaDoMes.querySelectorAll('td')].some((td) => td.colSpan === 2)).toBe(false);
   });
@@ -349,7 +351,7 @@ describe('TabelaAno', () => {
       />,
     );
     const linhaDoMes = screen
-      .getByRole('button', { name: new RegExp(dentro.competencia.replace('/', '\\/')) })
+      .getByRole('button', { name: rotuloCompetencia(dentro.competencia) })
       .closest('tr')!;
     expect(linhaDoMes.textContent).toContain('R$ 0,05');
     expect(linhaDoMes.textContent).toContain('dentro do teto');
@@ -358,9 +360,9 @@ describe('TabelaAno', () => {
 
   it('o mês aberto tem fundo próprio, e a linha do detalhe também', () => {
     montar({ ano: 2024, competenciaAberta: '08/2024' });
-    const mes = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    const mes = botaoDoMes('08/2024').closest('tr')!;
     expect(mes.className).toMatch(/bg-neutral-100/);
-    expect(screen.getByText('Competência 08/2024').closest('tr')!.className).toMatch(
+    expect(screen.getByText('Competência AGO/2024').closest('tr')!.className).toMatch(
       /bg-neutral-100/,
     );
   });
@@ -368,7 +370,7 @@ describe('TabelaAno', () => {
   it('fechado, o mês não tem fundo', () => {
     montar({ ano: 2024 });
     expect(
-      screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!.className,
+      botaoDoMes('08/2024').closest('tr')!.className,
     ).not.toMatch(/bg-neutral-100/);
   });
 });
