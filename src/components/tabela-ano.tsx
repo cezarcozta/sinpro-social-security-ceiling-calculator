@@ -155,6 +155,10 @@ function DetalheDoMes({
  * Soma, Teto e Acima do teto são sempre aritmética do motor; Pago a mais é sempre
  * estimativa. O que varia de mês para mês é só a elegibilidade, e por isso ela continua
  * saindo na célula.
+ *
+ * **Daqui em diante o `<thead>` faz parte da garantia da §9**: ele é o rótulo de trinta
+ * números. Nunca escondê-lo — nem com `no-print`, nem por rolagem que o tire da tela sem
+ * `sticky`. Há teste prendendo o caso da impressão.
  */
 const COLUNAS = {
   soma: { titulo: 'Soma do mês', declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' } },
@@ -315,19 +319,25 @@ export function TabelaAno({
                       />
                     </td>
                   )}
-                  {/* Mês dentro do teto não tem excesso nem crédito: as duas colunas
-                      diziam a mesma coisa em duas células ("dentro do teto" e "—"), onze
-                      vezes por ano. Fundidas, a frase fica uma vez, e a linha do mês que
-                      estourou é a única com as duas células preenchidas. */}
-                  {mes.excedeuTeto ? (
+                  {/* As duas colunas só fundem quando **nenhuma** das duas tem valor: aí
+                      diziam a mesma coisa duas vezes ("dentro do teto" e "—"), onze vezes
+                      por ano. Havendo qualquer valor, as duas células ficam — inclusive no
+                      mês sem excesso cujo `retidoAMaiorCentavos` é positivo por resíduo de
+                      arredondamento da cascata, que entra no total do ano e precisa poder
+                      ser reconciliado aqui. */}
+                  {mes.excedeuTeto || mes.retidoAMaiorCentavos > 0 ? (
                     <>
                       <td className="py-1 pr-4 text-right">
-                        <Dinheiro
-                          centavos={mes.baseExcedenteCentavos}
-                          natureza="exato"
-                          elegibilidade="naoSeAplica"
-                          rotuladoPor={COLUNAS.acima.declaracao}
-                        />
+                        {mes.excedeuTeto ? (
+                          <Dinheiro
+                            centavos={mes.baseExcedenteCentavos}
+                            natureza="exato"
+                            elegibilidade="naoSeAplica"
+                            rotuladoPor={COLUNAS.acima.declaracao}
+                          />
+                        ) : (
+                          <span className="text-sm text-neutral-700">dentro do teto</span>
+                        )}
                       </td>
                       <td className="py-1 pr-4 text-right">
                         {mes.retidoAMaiorCentavos > 0 ? (

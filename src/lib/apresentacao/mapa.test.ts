@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anoInicial, estadoDaCompetencia, montarMapa, tetoUnicoDoAno } from './mapa';
 import { RESULTADO_GATILHOS, RESULTADO_VAZIO } from './__fixtures__/gatilhos';
-import type { ResultadoCompetencia, ResultadoTeto } from '@/lib/teto';
+import { VIGENCIAS, type ResultadoCompetencia, type ResultadoTeto, type TabelaVigencia } from '@/lib/teto';
 
 const de = (competencia: string): ResultadoCompetencia =>
   RESULTADO_GATILHOS.competencias.find((c) => c.competencia === competencia)!;
@@ -147,6 +147,18 @@ describe('tetoUnicoDoAno', () => {
       meses: [linha.meses[0], { ...linha.meses[1], tetoCentavos: 999999 }],
     };
     expect(tetoUnicoDoAno(misturado)).toBeNull();
+  });
+
+  // Achado da revisão: a frase impressa é "Teto de AAAA: R$ X por mês", sobre o ano
+  // **inteiro**. Se o extrato cobre só parte de um ano cujo teto mudou no meio, concordar
+  // com os meses lidos não basta: a frase afirmaria o que não vale para os meses ausentes.
+  it('ano cujo teto muda no meio devolve null mesmo lendo só um lado da mudança', () => {
+    const vigenciaNova: TabelaVigencia = { ...VIGENCIAS[0], vigencia: '2021-07', tetoCentavos: 999999 };
+    const so1oSemestre = {
+      ...linhaDe(2021),
+      meses: linhaDe(2021).meses.filter((m) => Number(m.competencia.slice(0, 2)) <= 6),
+    };
+    expect(tetoUnicoDoAno(so1oSemestre, [...VIGENCIAS, vigenciaNova])).toBeNull();
   });
 
   it('ano sem mês avaliado devolve null', () => {

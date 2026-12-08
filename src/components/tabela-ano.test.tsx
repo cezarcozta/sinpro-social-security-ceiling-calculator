@@ -290,6 +290,20 @@ describe('TabelaAno', () => {
     expect(enunciado()!.closest('.no-print')).toBeNull();
   });
 
+  // Achado da revisão: desde que a natureza subiu para o cabeçalho, o `<thead>` **é** o
+  // rótulo de trinta números. Escondê-lo na impressão — raciocínio plausível, "na folha o
+  // cabeçalho é redundante" — deixaria a folha inteira com valores sem natureza, e o guarda
+  // da §9 não veria, porque ele olha o DOM, não a visibilidade.
+  it('o cabeçalho, que agora rotula as colunas, também sai no papel', () => {
+    montar({ ano: 2024 });
+    const cabecalho = document.querySelector('thead')!;
+    expect(cabecalho.textContent).toMatch(/valor exato/);
+    // Nem o próprio `thead`, nem um ancestral, nem nada dentro dele: o rótulo some do papel
+    // de qualquer um dos três jeitos.
+    expect(cabecalho.closest('.no-print')).toBeNull();
+    expect(cabecalho.querySelectorAll('.no-print')).toHaveLength(0);
+  });
+
   it('mês dentro do teto diz isso uma vez só, numa célula fundida', () => {
     montar({ ano: 2024 });
     const linha = screen.getByRole('button', { name: /12\/2024/ }).closest('tr')!;
@@ -314,6 +328,31 @@ describe('TabelaAno', () => {
     );
     const linhaDoMes = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
     expect(linhaDoMes.textContent).toContain('nada a pedir');
+    expect([...linhaDoMes.querySelectorAll('td')].some((td) => td.colSpan === 2)).toBe(false);
+  });
+
+  // Achado da revisão: a fusão olhava só `excedeuTeto`, mas `retidoAMaiorCentavos` pode ser
+  // positivo sem excesso — resíduo de arredondamento da cascata, poucos centavos. O valor
+  // entra no total do ano (`anos.ts`), então sumir da coluna deixa o professor sem conseguir
+  // reconciliar a soma com a tabela, que é a única coisa que esta tela faz.
+  it('dentro do teto, mas com centavos a pedir, o valor continua na tabela', () => {
+    const linha = montarMapa(RESULTADO_GATILHOS, {}).find((l) => l.ano === 2024)!;
+    const dentro = linha.meses.find((m) => !m.excedeuTeto)!;
+    render(
+      <TabelaAno
+        linha={{ ...linha, meses: [{ ...dentro, retidoAMaiorCentavos: 5 }] }}
+        fontes={FONTES}
+        marcas={{}}
+        competenciaAberta={undefined}
+        onAbrir={vi.fn()}
+        onMarcar={vi.fn()}
+      />,
+    );
+    const linhaDoMes = screen
+      .getByRole('button', { name: new RegExp(dentro.competencia.replace('/', '\\/')) })
+      .closest('tr')!;
+    expect(linhaDoMes.textContent).toContain('R$ 0,05');
+    expect(linhaDoMes.textContent).toContain('dentro do teto');
     expect([...linhaDoMes.querySelectorAll('td')].some((td) => td.colSpan === 2)).toBe(false);
   });
 
