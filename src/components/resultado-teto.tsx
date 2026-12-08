@@ -100,6 +100,7 @@ export function TelaDoResultado({
           acumulado={acumulado}
           competencia={competenciaDaSangria}
           realce={realce}
+          aberto={todosAbertos}
           onVerMesesNoPrazo={() => {
             setRealce((ligado) => !ligado);
             mapa.current?.scrollIntoView({ block: 'start' });

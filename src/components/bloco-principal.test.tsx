@@ -23,11 +23,13 @@ function montar({
   acumulado: acum = ACUMULADO,
   competencia = setembro,
   realce = false,
+  aberto = false,
 }: {
   sangria?: Sangria;
   acumulado?: Acumulado;
   competencia?: (typeof RESULTADO_GATILHOS)['competencias'][number] | undefined;
   realce?: boolean;
+  aberto?: boolean;
 } = {}) {
   const onVerMesesNoPrazo = vi.fn();
   render(
@@ -36,6 +38,7 @@ function montar({
       acumulado={acum}
       competencia={competencia}
       realce={realce}
+      aberto={aberto}
       onVerMesesNoPrazo={onVerMesesNoPrazo}
     />,
   );
@@ -190,11 +193,49 @@ describe('BlocoPrincipal — a sangria em curso', () => {
 });
 
 describe('BlocoPrincipal — a conta', () => {
-  it('a conta parte dos meses avaliados, não de um número sem origem', () => {
+  it('a conta parte das competências avaliadas, não de um número sem origem', () => {
     montar({ sangria: { tipo: 'recente', competencia: '11/2026' }, acumulado: SEIS });
     const intro = screen.getByText(/dentro do período que esta calculadora cobre/i);
-    expect(intro.textContent).toContain('71 meses');
+    expect(intro.textContent).toContain('71 competências');
+    expect(intro.textContent).not.toContain('71 meses');
     expect(intro.textContent).toContain('16');
+    // O 13º é a razão de 71 não ser um número de meses: ela fica na própria frase.
+    expect(intro.textContent).toMatch(/13º/);
+  });
+
+  // Casar contra `document.body.textContent` dá verde falso aqui: o número vive num <span> e
+  // a palavra no seguinte, então "1" e "competências" chegam colados e `not.toContain` passa
+  // sem a frase estar certa. A asserção tem que ser no nó da própria frase.
+  it('uma competência só concorda no singular, frase por frase', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 1, mesesAcimaDoTeto: 1, mesesAPedir: 1 }) });
+
+    const intro = screen.getByText(/dentro do período que esta calculadora cobre/i);
+    expect(intro.textContent).toContain('1 competência dentro');
+    expect(intro.textContent).toMatch(/a mesma do mapa/i);
+    expect(intro.textContent).not.toMatch(/as mesmas|delas/i);
+
+    const linha = screen.getByText(/em que a soma dos seus salários passou do teto/i).closest('li')!;
+    expect(linha.textContent).toMatch(/competência em que a soma/i);
+    expect(linha.textContent).toMatch(/da única avaliada/i);
+    expect(linha.textContent).not.toMatch(/competências|avaliadas/i);
+
+    const dobravel = screen.getByRole('group', { name: /por que o período é 2021 a 2026/i });
+    expect(dobravel.textContent).toMatch(/sai a única competência avaliada/i);
+    expect(dobravel.textContent).not.toMatch(/saem as 1/i);
+  });
+
+  it('sem nada a pedir e com uma competência só, a frase também concorda', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 1, mesesAcimaDoTeto: 1, mesesSemPedido: 1 }) });
+    const p = screen.getByText(/não há nada que dê para pedir de volta hoje/i);
+    expect(p.textContent).toMatch(/da única competência avaliada/i);
+    expect(p.textContent).not.toMatch(/das 1 competências/i);
+  });
+
+  it('o caso limpo concorda no plural e na palavra', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 1 }) });
+    const texto = document.body.textContent ?? '';
+    expect(texto).toMatch(/na única competência avaliada/i);
+    expect(texto).not.toMatch(/nenhum dos .* meses avaliados/i);
   });
 
   it('as linhas aparecem e a conta fecha', () => {
@@ -365,5 +406,65 @@ describe('BlocoPrincipal — o pedido', () => {
     montar({ acumulado: { ...ACUMULADO, competenciasDivergentes: ['08/2024'] } });
     const caixa = screen.getByText(/reconferir/i).closest('div')!;
     expect(within(caixa).getByText('08/2024')).toBeTruthy();
+  });
+});
+
+const PERIODO = /por que o período é 2021 a 2026/i;
+
+describe('BlocoPrincipal — por que 2021 a 2026', () => {
+  const dobravel = () => screen.getByRole('group', { name: PERIODO });
+
+  it('explica os dois recortes e por que o 13º conta à parte', () => {
+    montar({ acumulado: SEIS });
+    const texto = dobravel().textContent ?? '';
+    expect(texto).toMatch(/dia 20 do mês seguinte/i);
+    expect(texto).toMatch(/cinco anos/i);
+    expect(texto).toMatch(/teto próprio/i);
+  });
+
+  // A tabela só mostra a data de prescrição no mês vencido ou a menos de 90 dias
+  // (tabela-ano.tsx). Prometer "a data de cada mês" mandava o professor procurar o que não
+  // está lá — logo depois de a tela ter publicado a regra e linkado a lei.
+  it('não promete uma data que a tabela não mostra', () => {
+    montar({ acumulado: SEIS });
+    const texto = dobravel().textContent ?? '';
+    expect(texto).toMatch(/já venceram ou estão a menos de 90 dias/i);
+    expect(texto).not.toMatch(/a data de cada mês aparece quando você abre/i);
+  });
+
+  it('leva à lei, nas duas fontes oficiais', () => {
+    montar({ acumulado: SEIS });
+    const ctn = screen.getByRole('link', { name: /art\. 168/i });
+    const lc = screen.getByRole('link', { name: /118\/2005/i });
+    expect(ctn.getAttribute('href')).toBe(
+      'https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm',
+    );
+    expect(lc.getAttribute('href')).toBe(
+      'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp118.htm',
+    );
+    for (const a of [ctn, lc]) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toContain('noreferrer');
+    }
+  });
+
+  // A `Conta` não renderiza quando nada excedeu — mas o número avaliado aparece na mesma, e
+  // com ele a mesma pergunta. O dobrável não pode morar dentro da conta.
+  it('aparece também quando nenhuma competência passou do teto', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 71 }) });
+    expect(dobravel()).toBeTruthy();
+  });
+
+  it('não aparece quando não houve competência avaliada', () => {
+    montar({ sangria: SANGRIAS.nadaAvaliado, acumulado: acumulado({ mesesAvaliados: 0 }) });
+    expect(screen.queryByRole('group', { name: PERIODO })).toBeNull();
+  });
+
+  it('vem fechado, e "abrir todos os anos" o abre — senão o papel não o traz', () => {
+    montar({ acumulado: SEIS, aberto: false });
+    expect((dobravel() as HTMLDetailsElement).open).toBe(false);
+    cleanup();
+    montar({ acumulado: SEIS, aberto: true });
+    expect((dobravel() as HTMLDetailsElement).open).toBe(true);
   });
 });

@@ -31,6 +31,17 @@ import { Dinheiro } from './dinheiro';
 const meses = (n: number): string => (n === 1 ? '1 mês' : `${n} meses`);
 
 /**
+ * Pluralização de "competência" — o que o motor de fato conta.
+ *
+ * `mesesAvaliados` é `competencias.length`, e o 13º é uma competência própria (`13/AAAA`),
+ * com teto isolado e coluna própria no mapa. Chamar isso de "mês" convidava à aritmética de
+ * calendário: o Cesar leu "71 meses", lembrou dos cinco anos e perguntou de onde vinham 11
+ * meses a mais que 60. Os dois recortes são independentes, e a palavra errada era metade da
+ * armadilha. `meses()` continua existindo para as frases que falam de meses de verdade.
+ */
+const competencias = (n: number): string => (n === 1 ? '1 competência' : `${n} competências`);
+
+/**
  * Qual dos seis vereditos a tela dá. A primeira condição que casar vence, e a ordem é o
  * requisito: o que não pôde ser avaliado vem antes do que está sangrando, que vem antes do
  * que o professor negou, que vem antes do dinheiro parado.
@@ -90,8 +101,11 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
       fora: false,
       texto: (
         <>
-          meses em que a soma dos seus salários passou do teto, dos {acumulado.mesesAvaliados}{' '}
-          avaliados
+          {acumulado.mesesAcimaDoTeto === 1 ? 'competência' : 'competências'} em que a soma dos
+          seus salários passou do teto,{' '}
+          {acumulado.mesesAvaliados === 1
+            ? 'da única avaliada'
+            : `das ${acumulado.mesesAvaliados} avaliadas`}
         </>
       ),
     },
@@ -150,10 +164,14 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
       </h3>
 
       <p className="text-base text-neutral-800">
-        Seu extrato trouxe <strong>{meses(acumulado.mesesAvaliados)}</strong> dentro do período
-        que esta calculadora cobre (2021 a 2026) — são os mesmos do mapa aqui embaixo. Em{' '}
-        {acumulado.mesesAcimaDoTeto} deles a soma dos seus salários passou do teto. Nem todo mês
-        acima do teto vira dinheiro a pedir, e esta é a conta inteira:
+        Seu extrato trouxe <strong>{competencias(acumulado.mesesAvaliados)}</strong> dentro do
+        período que esta calculadora cobre, 2021 a 2026 —{' '}
+        {acumulado.mesesAvaliados === 1 ? 'a mesma' : 'as mesmas'} do mapa aqui embaixo, onde o
+        13º tem coluna própria porque tem teto próprio.{' '}
+        {acumulado.mesesAvaliados === 1
+          ? 'Nela a soma dos seus salários passou do teto.'
+          : `Em ${acumulado.mesesAcimaDoTeto} delas a soma dos seus salários passou do teto.`}{' '}
+        Nem toda competência acima do teto vira dinheiro a pedir, e esta é a conta inteira:
       </p>
 
       <ul className="flex flex-col" aria-label="Por que nem todo mês acima do teto vira dinheiro a pedir">
@@ -197,11 +215,92 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
   );
 }
 
+const CTN = 'https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm';
+const LC118 = 'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp118.htm';
+
+/** Link para a fonte oficial da regra. Abre fora, para não tirar o professor do resultado. */
+function Lei({ href, children }: { href: string; children: ReactNode }): ReactNode {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * Por que o período coberto não é o prazo de cinco anos.
+ *
+ * Esta é a pergunta que a tela provocava e não respondia: lendo "71" ao lado de "prazo de
+ * cinco anos", o leitor subtrai 60 e conclui que a conta está errada. São dois recortes
+ * independentes — o período é fixo porque é onde há tabela do teto, e o prazo corre por
+ * recolhimento, mês a mês, saindo de baixo a cada mês que passa.
+ *
+ * Mora **fora** do bloco `Conta`, no fim do componente: a `Conta` só existe quando houve mês
+ * acima do teto, mas o número avaliado aparece também no caso limpo — e com ele a pergunta.
+ *
+ * Descreve o que o motor faz hoje (prazo contado do vencimento do recolhimento, dia 20 do mês
+ * seguinte). Há divergência registrada no design entre isso e a contagem "da data da retenção"
+ * de `docs/perguntas-ao-advogado.md`; quando ela for resolvida, é este texto que muda junto.
+ */
+function PorQueOPeriodo({
+  mesesAvaliados,
+  aberto,
+}: {
+  mesesAvaliados: number;
+  /** Forçado aberto por "Abrir todos os anos": o papel tem que trazer tudo (§6.5). */
+  aberto: boolean;
+}): ReactNode {
+  return (
+    <details
+      open={aberto}
+      aria-label="Por que o período é 2021 a 2026, se o prazo é de cinco anos?"
+      className="rounded-lg border border-neutral-400 px-4 py-3"
+    >
+      <summary className="cursor-pointer font-medium">
+        Por que o período é 2021 a 2026, se o prazo é de cinco anos?
+      </summary>
+
+      <p className="mt-2 text-base text-neutral-800">
+        São dois recortes diferentes, e eles não coincidem.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        O <strong>período coberto</strong> é fixo: 2021 a 2026, os anos para os quais esta
+        calculadora tem a tabela do teto.{' '}
+        {mesesAvaliados === 1
+          ? 'É de lá que sai a única competência avaliada.'
+          : `É de lá que saem as ${competencias(mesesAvaliados)}.`}
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        O <strong>prazo de cinco anos</strong> corre por recolhimento, não por ano civil. Cada
+        competência tem a sua data: o recolhimento vence no dia 20 do mês seguinte, e o prazo
+        acaba cinco anos depois disso. Por isso alguns meses de 2021 já venceram e outros ainda
+        não — e a cada mês que passa, mais um sai. Abrindo o mês na tabela você vê a data dos
+        que já venceram ou estão a menos de 90 dias de vencer.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        O <strong>13º conta à parte</strong> porque tem teto próprio no mês em que é pago. É por
+        isso que um ano pode trazer mais de 12 competências.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        A regra está no{' '}
+        <Lei href={CTN}>art. 168, I, do Código Tributário Nacional</Lei>, interpretado pelo{' '}
+        <Lei href={LC118}>art. 3º da Lei Complementar 118/2005</Lei>.
+      </p>
+    </details>
+  );
+}
+
 export function BlocoPrincipal({
   sangria,
   acumulado,
   competencia,
   realce,
+  aberto,
   onVerMesesNoPrazo,
 }: {
   sangria: Sangria;
@@ -209,6 +308,8 @@ export function BlocoPrincipal({
   /** A competência da sangria, quando há; traz a base excedente exata. */
   competencia: ResultadoCompetencia | undefined;
   realce: boolean;
+  /** "Abrir todos os anos" também abre o dobrável daqui: o papel tem que trazer tudo (§6.5). */
+  aberto: boolean;
   /** Liga e desliga o realce dos meses no prazo, no mapa. */
   onVerMesesNoPrazo: () => void;
 }): ReactNode {
@@ -234,9 +335,10 @@ export function BlocoPrincipal({
 
       {caso === 'limpo' && (
         <p className="text-base">
-          Em nenhum dos {acumulado.mesesAvaliados} meses avaliados a soma dos seus vínculos
-          passou do teto do INSS. Vale conferir mês a mês de todo modo: a leitura do extrato é
-          automática e pode falhar.
+          {acumulado.mesesAvaliados === 1
+            ? 'Na única competência avaliada a soma dos seus vínculos não passou do teto do INSS.'
+            : `Em nenhuma das ${acumulado.mesesAvaliados} competências avaliadas a soma dos seus vínculos passou do teto do INSS.`}{' '}
+          Vale conferir mês a mês de todo modo: a leitura do extrato é automática e pode falhar.
         </p>
       )}
 
@@ -249,9 +351,12 @@ export function BlocoPrincipal({
 
       {caso === 'semPedido' && (
         <p className="text-base">
-          Em {meses(acumulado.mesesAcimaDoTeto)} dos {acumulado.mesesAvaliados} avaliados a soma
-          dos seus salários passou do teto do INSS, e não há nada que dê para pedir de volta
-          hoje. A conta abaixo diz por quê, linha por linha.
+          Em {meses(acumulado.mesesAcimaDoTeto)}{' '}
+          {acumulado.mesesAvaliados === 1
+            ? 'da única competência avaliada'
+            : `das ${acumulado.mesesAvaliados} competências avaliadas`}{' '}
+          a soma dos seus salários passou do teto do INSS, e não há nada que dê para pedir de
+          volta hoje. A conta abaixo diz por quê, linha por linha.
         </p>
       )}
 
@@ -457,6 +562,10 @@ export function BlocoPrincipal({
           </p>
           <p className="mt-1">{acumulado.competenciasDivergentes.join(', ')}</p>
         </div>
+      )}
+
+      {acumulado.mesesAvaliados > 0 && (
+        <PorQueOPeriodo mesesAvaliados={acumulado.mesesAvaliados} aberto={aberto} />
       )}
     </section>
   );

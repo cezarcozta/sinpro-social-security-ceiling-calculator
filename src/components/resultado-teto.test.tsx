@@ -84,7 +84,7 @@ describe('TelaDoResultado', () => {
     expect(screen.getByRole('button', { name: /02\/2021 —/ }).className).not.toMatch(/opacity/);
   });
 
-  it('"abrir todos os anos" abre as tabelas de todos os anos, o acordeão de avisos e os meses não avaliados', () => {
+  it('"abrir todos os anos" abre as tabelas, o acordeão de avisos, os meses não avaliados e o dobrável do período', () => {
     montar();
     expect(screen.getAllByRole('heading', { name: /^20\d\d/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: /abrir todos/i }));
