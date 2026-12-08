@@ -23,11 +23,13 @@ function montar({
   acumulado: acum = ACUMULADO,
   competencia = setembro,
   realce = false,
+  aberto = false,
 }: {
   sangria?: Sangria;
   acumulado?: Acumulado;
   competencia?: (typeof RESULTADO_GATILHOS)['competencias'][number] | undefined;
   realce?: boolean;
+  aberto?: boolean;
 } = {}) {
   const onVerMesesNoPrazo = vi.fn();
   render(
@@ -36,6 +38,7 @@ function montar({
       acumulado={acum}
       competencia={competencia}
       realce={realce}
+      aberto={aberto}
       onVerMesesNoPrazo={onVerMesesNoPrazo}
     />,
   );
@@ -381,5 +384,55 @@ describe('BlocoPrincipal — o pedido', () => {
     montar({ acumulado: { ...ACUMULADO, competenciasDivergentes: ['08/2024'] } });
     const caixa = screen.getByText(/reconferir/i).closest('div')!;
     expect(within(caixa).getByText('08/2024')).toBeTruthy();
+  });
+});
+
+const PERIODO = /por que o período é 2021 a 2026/i;
+
+describe('BlocoPrincipal — por que 2021 a 2026', () => {
+  const dobravel = () => screen.getByRole('group', { name: PERIODO });
+
+  it('explica os dois recortes e por que o 13º conta à parte', () => {
+    montar({ acumulado: SEIS });
+    const texto = dobravel().textContent ?? '';
+    expect(texto).toMatch(/dia 20 do mês seguinte/i);
+    expect(texto).toMatch(/cinco anos/i);
+    expect(texto).toMatch(/teto próprio/i);
+  });
+
+  it('leva à lei, nas duas fontes oficiais', () => {
+    montar({ acumulado: SEIS });
+    const ctn = screen.getByRole('link', { name: /art\. 168/i });
+    const lc = screen.getByRole('link', { name: /118\/2005/i });
+    expect(ctn.getAttribute('href')).toBe(
+      'https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm',
+    );
+    expect(lc.getAttribute('href')).toBe(
+      'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp118.htm',
+    );
+    for (const a of [ctn, lc]) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toContain('noreferrer');
+    }
+  });
+
+  // A `Conta` não renderiza quando nada excedeu — mas o número avaliado aparece na mesma, e
+  // com ele a mesma pergunta. O dobrável não pode morar dentro da conta.
+  it('aparece também quando nenhuma competência passou do teto', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 71 }) });
+    expect(dobravel()).toBeTruthy();
+  });
+
+  it('não aparece quando não houve competência avaliada', () => {
+    montar({ sangria: SANGRIAS.nadaAvaliado, acumulado: acumulado({ mesesAvaliados: 0 }) });
+    expect(screen.queryByRole('group', { name: PERIODO })).toBeNull();
+  });
+
+  it('vem fechado, e "abrir todos os anos" o abre — senão o papel não o traz', () => {
+    montar({ acumulado: SEIS, aberto: false });
+    expect((dobravel() as HTMLDetailsElement).open).toBe(false);
+    cleanup();
+    montar({ acumulado: SEIS, aberto: true });
+    expect((dobravel() as HTMLDetailsElement).open).toBe(true);
   });
 });

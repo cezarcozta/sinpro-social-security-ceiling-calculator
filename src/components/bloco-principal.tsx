@@ -209,11 +209,89 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
   );
 }
 
+const CTN = 'https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm';
+const LC118 = 'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp118.htm';
+
+/** Link para a fonte oficial da regra. Abre fora, para não tirar o professor do resultado. */
+function Lei({ href, children }: { href: string; children: ReactNode }): ReactNode {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * Por que o período coberto não é o prazo de cinco anos.
+ *
+ * Esta é a pergunta que a tela provocava e não respondia: lendo "71" ao lado de "prazo de
+ * cinco anos", o leitor subtrai 60 e conclui que a conta está errada. São dois recortes
+ * independentes — o período é fixo porque é onde há tabela do teto, e o prazo corre por
+ * recolhimento, mês a mês, saindo de baixo a cada mês que passa.
+ *
+ * Mora **fora** do bloco `Conta`, no fim do componente: a `Conta` só existe quando houve mês
+ * acima do teto, mas o número avaliado aparece também no caso limpo — e com ele a pergunta.
+ *
+ * Descreve o que o motor faz hoje (prazo contado do vencimento do recolhimento, dia 20 do mês
+ * seguinte). Há divergência registrada no design entre isso e a contagem "da data da retenção"
+ * de `docs/perguntas-ao-advogado.md`; quando ela for resolvida, é este texto que muda junto.
+ */
+function PorQueOPeriodo({
+  mesesAvaliados,
+  aberto,
+}: {
+  mesesAvaliados: number;
+  /** Forçado aberto por "Abrir todos os anos": o papel tem que trazer tudo (§6.5). */
+  aberto: boolean;
+}): ReactNode {
+  return (
+    <details
+      open={aberto}
+      aria-label="Por que o período é 2021 a 2026, se o prazo é de cinco anos?"
+      className="rounded-lg border border-neutral-400 px-4 py-3"
+    >
+      <summary className="cursor-pointer font-medium">
+        Por que o período é 2021 a 2026, se o prazo é de cinco anos?
+      </summary>
+
+      <p className="mt-2 text-base text-neutral-800">
+        São dois recortes diferentes, e eles não coincidem.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        O <strong>período coberto</strong> é fixo: 2021 a 2026, os anos para os quais esta
+        calculadora tem a tabela do teto. É de lá que saem as {competencias(mesesAvaliados)}.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        O <strong>prazo de cinco anos</strong> corre por recolhimento, não por ano civil. Cada
+        competência tem a sua data: o recolhimento vence no dia 20 do mês seguinte, e o prazo
+        acaba cinco anos depois disso. Por isso alguns meses de 2021 já venceram e outros ainda
+        não — e a cada mês que passa, mais um sai. A data de cada mês aparece quando você abre o
+        mês na tabela.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        O <strong>13º conta à parte</strong> porque tem teto próprio no mês em que é pago. É por
+        isso que um ano pode trazer mais de 12 competências.
+      </p>
+      <p className="mt-2 text-base text-neutral-800">
+        A regra está no{' '}
+        <Lei href={CTN}>art. 168, I, do Código Tributário Nacional</Lei>, interpretado pelo{' '}
+        <Lei href={LC118}>art. 3º da Lei Complementar 118/2005</Lei>.
+      </p>
+    </details>
+  );
+}
+
 export function BlocoPrincipal({
   sangria,
   acumulado,
   competencia,
   realce,
+  aberto,
   onVerMesesNoPrazo,
 }: {
   sangria: Sangria;
@@ -221,6 +299,8 @@ export function BlocoPrincipal({
   /** A competência da sangria, quando há; traz a base excedente exata. */
   competencia: ResultadoCompetencia | undefined;
   realce: boolean;
+  /** "Abrir todos os anos" também abre o dobrável daqui: o papel tem que trazer tudo (§6.5). */
+  aberto: boolean;
   /** Liga e desliga o realce dos meses no prazo, no mapa. */
   onVerMesesNoPrazo: () => void;
 }): ReactNode {
@@ -470,6 +550,10 @@ export function BlocoPrincipal({
           </p>
           <p className="mt-1">{acumulado.competenciasDivergentes.join(', ')}</p>
         </div>
+      )}
+
+      {acumulado.mesesAvaliados > 0 && (
+        <PorQueOPeriodo mesesAvaliados={acumulado.mesesAvaliados} aberto={aberto} />
       )}
     </section>
   );
