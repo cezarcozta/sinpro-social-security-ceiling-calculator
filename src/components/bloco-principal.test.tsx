@@ -203,10 +203,32 @@ describe('BlocoPrincipal — a conta', () => {
     expect(intro.textContent).toMatch(/13º/);
   });
 
-  it('uma competência só não vira "1 competências"', () => {
+  // Casar contra `document.body.textContent` dá verde falso aqui: o número vive num <span> e
+  // a palavra no seguinte, então "1" e "competências" chegam colados e `not.toContain` passa
+  // sem a frase estar certa. A asserção tem que ser no nó da própria frase.
+  it('uma competência só concorda no singular, frase por frase', () => {
     montar({ acumulado: acumulado({ mesesAvaliados: 1, mesesAcimaDoTeto: 1, mesesAPedir: 1 }) });
-    expect(document.body.textContent).toContain('1 competência');
-    expect(document.body.textContent).not.toContain('1 competências');
+
+    const intro = screen.getByText(/dentro do período que esta calculadora cobre/i);
+    expect(intro.textContent).toContain('1 competência dentro');
+    expect(intro.textContent).toMatch(/a mesma do mapa/i);
+    expect(intro.textContent).not.toMatch(/as mesmas|delas/i);
+
+    const linha = screen.getByText(/em que a soma dos seus salários passou do teto/i).closest('li')!;
+    expect(linha.textContent).toMatch(/competência em que a soma/i);
+    expect(linha.textContent).toMatch(/da única avaliada/i);
+    expect(linha.textContent).not.toMatch(/competências|avaliadas/i);
+
+    const dobravel = screen.getByRole('group', { name: /por que o período é 2021 a 2026/i });
+    expect(dobravel.textContent).toMatch(/sai a única competência avaliada/i);
+    expect(dobravel.textContent).not.toMatch(/saem as 1/i);
+  });
+
+  it('sem nada a pedir e com uma competência só, a frase também concorda', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 1, mesesAcimaDoTeto: 1, mesesSemPedido: 1 }) });
+    const p = screen.getByText(/não há nada que dê para pedir de volta hoje/i);
+    expect(p.textContent).toMatch(/da única competência avaliada/i);
+    expect(p.textContent).not.toMatch(/das 1 competências/i);
   });
 
   it('o caso limpo concorda no plural e na palavra', () => {
@@ -398,6 +420,16 @@ describe('BlocoPrincipal — por que 2021 a 2026', () => {
     expect(texto).toMatch(/dia 20 do mês seguinte/i);
     expect(texto).toMatch(/cinco anos/i);
     expect(texto).toMatch(/teto próprio/i);
+  });
+
+  // A tabela só mostra a data de prescrição no mês vencido ou a menos de 90 dias
+  // (tabela-ano.tsx). Prometer "a data de cada mês" mandava o professor procurar o que não
+  // está lá — logo depois de a tela ter publicado a regra e linkado a lei.
+  it('não promete uma data que a tabela não mostra', () => {
+    montar({ acumulado: SEIS });
+    const texto = dobravel().textContent ?? '';
+    expect(texto).toMatch(/já venceram ou estão a menos de 90 dias/i);
+    expect(texto).not.toMatch(/a data de cada mês aparece quando você abre/i);
   });
 
   it('leva à lei, nas duas fontes oficiais', () => {

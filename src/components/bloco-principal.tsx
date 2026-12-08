@@ -101,8 +101,11 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
       fora: false,
       texto: (
         <>
-          competências em que a soma dos seus salários passou do teto, das{' '}
-          {acumulado.mesesAvaliados} avaliadas
+          {acumulado.mesesAcimaDoTeto === 1 ? 'competência' : 'competências'} em que a soma dos
+          seus salários passou do teto,{' '}
+          {acumulado.mesesAvaliados === 1
+            ? 'da única avaliada'
+            : `das ${acumulado.mesesAvaliados} avaliadas`}
         </>
       ),
     },
@@ -162,10 +165,13 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
 
       <p className="text-base text-neutral-800">
         Seu extrato trouxe <strong>{competencias(acumulado.mesesAvaliados)}</strong> dentro do
-        período que esta calculadora cobre, 2021 a 2026 — as mesmas do mapa aqui embaixo, onde o
-        13º tem coluna própria porque tem teto próprio. Em {acumulado.mesesAcimaDoTeto} delas a
-        soma dos seus salários passou do teto. Nem toda competência acima do teto vira dinheiro
-        a pedir, e esta é a conta inteira:
+        período que esta calculadora cobre, 2021 a 2026 —{' '}
+        {acumulado.mesesAvaliados === 1 ? 'a mesma' : 'as mesmas'} do mapa aqui embaixo, onde o
+        13º tem coluna própria porque tem teto próprio.{' '}
+        {acumulado.mesesAvaliados === 1
+          ? 'Nela a soma dos seus salários passou do teto.'
+          : `Em ${acumulado.mesesAcimaDoTeto} delas a soma dos seus salários passou do teto.`}{' '}
+        Nem toda competência acima do teto vira dinheiro a pedir, e esta é a conta inteira:
       </p>
 
       <ul className="flex flex-col" aria-label="Por que nem todo mês acima do teto vira dinheiro a pedir">
@@ -264,14 +270,17 @@ function PorQueOPeriodo({
       </p>
       <p className="mt-2 text-base text-neutral-800">
         O <strong>período coberto</strong> é fixo: 2021 a 2026, os anos para os quais esta
-        calculadora tem a tabela do teto. É de lá que saem as {competencias(mesesAvaliados)}.
+        calculadora tem a tabela do teto.{' '}
+        {mesesAvaliados === 1
+          ? 'É de lá que sai a única competência avaliada.'
+          : `É de lá que saem as ${competencias(mesesAvaliados)}.`}
       </p>
       <p className="mt-2 text-base text-neutral-800">
         O <strong>prazo de cinco anos</strong> corre por recolhimento, não por ano civil. Cada
         competência tem a sua data: o recolhimento vence no dia 20 do mês seguinte, e o prazo
         acaba cinco anos depois disso. Por isso alguns meses de 2021 já venceram e outros ainda
-        não — e a cada mês que passa, mais um sai. A data de cada mês aparece quando você abre o
-        mês na tabela.
+        não — e a cada mês que passa, mais um sai. Abrindo o mês na tabela você vê a data dos
+        que já venceram ou estão a menos de 90 dias de vencer.
       </p>
       <p className="mt-2 text-base text-neutral-800">
         O <strong>13º conta à parte</strong> porque tem teto próprio no mês em que é pago. É por
@@ -342,9 +351,12 @@ export function BlocoPrincipal({
 
       {caso === 'semPedido' && (
         <p className="text-base">
-          Em {meses(acumulado.mesesAcimaDoTeto)} das {acumulado.mesesAvaliados} competências
-          avaliadas a soma dos seus salários passou do teto do INSS, e não há nada que dê para pedir de volta
-          hoje. A conta abaixo diz por quê, linha por linha.
+          Em {meses(acumulado.mesesAcimaDoTeto)}{' '}
+          {acumulado.mesesAvaliados === 1
+            ? 'da única competência avaliada'
+            : `das ${acumulado.mesesAvaliados} competências avaliadas`}{' '}
+          a soma dos seus salários passou do teto do INSS, e não há nada que dê para pedir de
+          volta hoje. A conta abaixo diz por quê, linha por linha.
         </p>
       )}
 
