@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabela do ano — A, B e hoje</title>
+<style>
+  body { margin:0; padding:28px 20px 60px; background:#e7e5e4;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color:#1c1917; line-height:1.5; }
+  .page { max-width:920px; margin:0 auto; }
+  h2 { font-size:26px; margin:0 0 4px; letter-spacing:-0.015em; }
+  h3 { font-size:17px; margin:0 0 8px; font-weight:600; }
+  .subtitle { color:#57534e; margin:0 0 28px; max-width:70ch; }
+  .section { margin-bottom:34px; }
+  .options { display:flex; gap:14px; flex-wrap:wrap; }
+  .option { flex:1 1 260px; background:#fff; border:1px solid #d6d3d1; border-radius:10px; padding:14px; display:flex; gap:12px; }
+  .option .letter { font-weight:700; font-size:18px; color:#78716c; }
+  .option h3 { margin:0 0 4px; font-size:16px; }
+  .option p { margin:0; font-size:14px; color:#57534e; }
+</style>
+</head>
+<body><div class="page">
+<h2>Duas versões da tabela do ano</h2>
+<p class="subtitle">A de cima é a que você já viu. A de baixo tira também o teto repetido e junta "dentro do teto" com o traço. Role até o fim para comparar com a de hoje.</p>
+
+<style>
+.tw { background:#fff; color:#0a0a0a; border-radius:10px; padding:18px 18px 22px;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.tw h4 { margin:0 0 2px; font-size:20px; font-weight:600; color:#0a0a0a; letter-spacing:-0.01em; }
+.tw .ano-sub { font-size:16px; font-weight:400; color:#404040; margin-left:8px; }
+.tw .ano-linha { font-size:14px; color:#404040; margin:0 0 12px; display:flex; gap:14px; flex-wrap:wrap; align-items:baseline; }
+.tw table { width:100%; border-collapse:collapse; text-align:left; }
+.tw th { font-size:14px; font-weight:500; padding:4px 18px 4px 0; border-bottom:1px solid #d4d4d4; vertical-align:bottom; }
+.tw td { padding:5px 18px 5px 0; border-bottom:1px solid #e5e5e5; vertical-align:baseline; }
+.tw th:last-child, .tw td:last-child { padding-right:0; }
+.tw .num { font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tw .rot { font-size:13px; color:#525252; }
+.tw .mes { font-weight:500; font-variant-numeric:tabular-nums; text-decoration:underline; text-underline-offset:3px; }
+.tw .faixa { border-left:4px solid transparent; }
+.tw .faixa-red { border-left:4px solid #b91c1c; }
+.tw .pl { padding-left:10px; }
+.tw .quieto { font-size:14px; color:#737373; }
+.tw .detalhe-box { padding:12px 14px 14px 16px; margin:4px 0 10px 2px; border-left:3px solid #d4d4d4; }
+.tw .detalhe-box .leg { font-weight:500; margin:0 0 10px; }
+.tw .fonte { display:flex; justify-content:space-between; gap:16px; align-items:baseline; padding:4px 0; }
+.tw .fonte b { font-weight:500; display:block; }
+.tw .fonte small { color:#525252; font-size:12px; display:block; }
+.tw .radios { display:flex; gap:22px; margin-top:14px; font-size:15px; }
+.tw tr.aberta > td, .tw tr.detalhe > td { background:#f5f5f4; }
+
+/* A: natureza no cabeçalho */
+.vA .rot-col { display:block; font-weight:400; font-size:13px; color:#525252; }
+
+/* B: subtração funda — dinheiro à direita, teto fora da grade */
+.vB .rot-col { display:block; font-weight:400; font-size:13px; color:#525252; }
+.vB th.dir, .vB td.dir { text-align:right; }
+.vB .regra { font-size:15px; color:#262626; margin:0 0 12px; padding-bottom:10px; border-bottom:1px solid #e5e5e5; }
+.vB .regra .num { font-weight:600; }
+.vB .teto13 { font-size:13px; color:#525252; display:block; }
+
+/* Hoje */
+.vH .cel { display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; }
+.vH .cel .rot { display:block; }
+.vH th, .vH td { padding-right:0; }
+.vH .detalhe-box { border-left:none; padding:8px 4px; margin:0; }
+</style>
+
+<!-- ============ A ============ -->
+<div class="section">
+<h3 style="margin-bottom:8px">A — natureza no cabeçalho (a que você viu)</h3>
+<div class="tw vA">
+  <h4>2026<span class="ano-sub">1 mês acima do teto</span></h4>
+  <p class="ano-linha"><span><span class="num">R$ 14,74</span> <span class="rot">estimado · no prazo</span></span><span>0 de 12 conferidos</span></p>
+  <table>
+    <thead><tr>
+      <th class="pl">Mês</th>
+      <th>Soma do mês<span class="rot-col">valor exato</span></th>
+      <th>Teto<span class="rot-col">valor exato</span></th>
+      <th>Acima do teto<span class="rot-col">valor exato</span></th>
+      <th>Pago a mais<span class="rot-col">estimado</span></th>
+    </tr></thead>
+    <tbody>
+      <tr class="faixa"><td class="pl"><span class="mes">01/2026</span></td><td><span class="num">R$ 6.959,02</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">02/2026</span></td><td><span class="num">R$ 6.959,02</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">03/2026</span></td><td><span class="num">R$ 6.959,02</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">04/2026</span></td><td><span class="num">R$ 6.959,02</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">05/2026</span></td><td><span class="num">R$ 7.168,58</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">06/2026</span></td><td><span class="num">R$ 7.294,16</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa-red aberta"><td class="pl"><span class="mes">07/2026</span></td><td><span class="num">R$ 9.502,37</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="num">R$ 1.026,82</span></td><td><span class="num">R$ 14,74</span> <span class="rot">no prazo</span></td></tr>
+      <tr class="faixa-red detalhe"><td colspan="5">
+        <div class="detalhe-box">
+          <p class="leg">Competência 07/2026</p>
+          <p style="font-size:14px;color:#404040;margin:0 0 4px">Fontes pagadoras:</p>
+          <div class="fonte"><span><b>SERVICO SOCIAL DA INDUSTRIA - SESI</b><small>03.779.133</small></span><span><span class="num">R$ 7.408,34</span> <span class="rot">estimado</span></span></div>
+          <div class="fonte"><span><b>ANHANGUERA EDUCACIONAL PARTICIPACOES S/A</b><small>04.310.392</small></span><span><span class="num">R$ 2.094,03</span> <span class="rot">estimado</span></span></div>
+          <div class="radios"><label><input type="radio" name="a1"> Bate com meu PDF</label><label><input type="radio" name="a1"> Não bate</label></div>
+        </div>
+      </td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">08/2026</span></td><td><span class="num">R$ 7.220,83</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">09/2026</span></td><td><span class="num">R$ 7.220,83</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">10/2026</span></td><td><span class="num">R$ 7.424,06</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">11/2026</span></td><td><span class="num">R$ 7.424,06</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">12/2026</span> <span class="rot">13º</span></td><td><span class="num">R$ 7.424,06</span></td><td><span class="num">R$ 8.475,55</span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+
+<!-- ============ B ============ -->
+<div class="section">
+<h3 style="margin-bottom:8px">B — teto vira enunciado, dinheiro à direita</h3>
+<div class="tw vB">
+  <h4>2026<span class="ano-sub">1 mês acima do teto</span></h4>
+  <p class="ano-linha"><span><span class="num">R$ 14,74</span> <span class="rot">estimado · no prazo</span></span><span>0 de 12 conferidos</span></p>
+  <p class="regra">Teto de 2026: <span class="num">R$ 8.475,55</span> por mês. O 13º tem teto próprio.</p>
+  <table>
+    <thead><tr>
+      <th class="pl">Mês</th>
+      <th class="dir">Soma do mês<span class="rot-col">valor exato</span></th>
+      <th class="dir">Acima do teto<span class="rot-col">valor exato</span></th>
+      <th class="dir">Pago a mais<span class="rot-col">estimado</span></th>
+    </tr></thead>
+    <tbody>
+      <tr class="faixa"><td class="pl"><span class="mes">01/2026</span></td><td class="dir"><span class="num">R$ 6.959,02</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">02/2026</span></td><td class="dir"><span class="num">R$ 6.959,02</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">03/2026</span></td><td class="dir"><span class="num">R$ 6.959,02</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">04/2026</span></td><td class="dir"><span class="num">R$ 6.959,02</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">05/2026</span></td><td class="dir"><span class="num">R$ 7.168,58</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">06/2026</span></td><td class="dir"><span class="num">R$ 7.294,16</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa-red aberta"><td class="pl"><span class="mes">07/2026</span></td><td class="dir"><span class="num">R$ 9.502,37</span></td><td class="dir"><span class="num">R$ 1.026,82</span></td><td class="dir"><span class="num">R$ 14,74</span> <span class="rot">no prazo</span></td></tr>
+      <tr class="faixa-red detalhe"><td colspan="4">
+        <div class="detalhe-box">
+          <p class="leg">Competência 07/2026</p>
+          <p style="font-size:14px;color:#404040;margin:0 0 4px">Fontes pagadoras:</p>
+          <div class="fonte"><span><b>SERVICO SOCIAL DA INDUSTRIA - SESI</b><small>03.779.133</small></span><span><span class="num">R$ 7.408,34</span> <span class="rot">estimado</span></span></div>
+          <div class="fonte"><span><b>ANHANGUERA EDUCACIONAL PARTICIPACOES S/A</b><small>04.310.392</small></span><span><span class="num">R$ 2.094,03</span> <span class="rot">estimado</span></span></div>
+          <div class="radios"><label><input type="radio" name="b1"> Bate com meu PDF</label><label><input type="radio" name="b1"> Não bate</label></div>
+        </div>
+      </td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">08/2026</span></td><td class="dir"><span class="num">R$ 7.220,83</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">09/2026</span></td><td class="dir"><span class="num">R$ 7.220,83</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">10/2026</span></td><td class="dir"><span class="num">R$ 7.424,06</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">11/2026</span></td><td class="dir"><span class="num">R$ 7.424,06</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">12/2026</span> <span class="rot">13º</span><span class="teto13">teto próprio: R$ 8.475,55</span></td><td class="dir"><span class="num">R$ 7.424,06</span></td><td class="dir quieto" colspan="2">dentro do teto</td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+
+<!-- ============ Hoje ============ -->
+<div class="section">
+<h3 style="margin-bottom:8px">Hoje, para comparar</h3>
+<div class="tw vH">
+  <h4>2026<span class="ano-sub">1 mês acima do teto</span></h4>
+  <p class="ano-linha"><span><span class="num">R$ 14,74</span> <span class="rot">estimado · no prazo</span></span><span>0 de 12 conferidos</span></p>
+  <table>
+    <thead><tr><th class="pl">Mês</th><th>Soma do mês</th><th>Teto</th><th>Acima do teto</th><th>Pago a mais</th></tr></thead>
+    <tbody>
+      <tr class="faixa"><td class="pl"><span class="mes">01/2026</span></td><td><span class="cel"><span class="num">R$ 6.959,02</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">02/2026</span></td><td><span class="cel"><span class="num">R$ 6.959,02</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">03/2026</span></td><td><span class="cel"><span class="num">R$ 6.959,02</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">04/2026</span></td><td><span class="cel"><span class="num">R$ 6.959,02</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">05/2026</span></td><td><span class="cel"><span class="num">R$ 7.168,58</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">06/2026</span></td><td><span class="cel"><span class="num">R$ 7.294,16</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa-red"><td class="pl"><span class="mes">07/2026</span></td><td><span class="cel"><span class="num">R$ 9.502,37</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 1.026,82</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 14,74</span><span class="rot">estimado · no prazo</span></span></td></tr>
+      <tr class="faixa-red"><td colspan="5">
+        <div class="detalhe-box">
+          <p class="leg">Competência 07/2026</p>
+          <p style="font-size:14px;color:#404040;margin:0 0 4px">Fontes pagadoras:</p>
+          <div class="fonte"><span><b>SERVICO SOCIAL DA INDUSTRIA - SESI</b><small>03.779.133</small></span><span><span class="num">R$ 7.408,34</span> <span class="rot">estimado</span></span></div>
+          <div class="fonte"><span><b>ANHANGUERA EDUCACIONAL PARTICIPACOES S/A</b><small>04.310.392</small></span><span><span class="num">R$ 2.094,03</span> <span class="rot">estimado</span></span></div>
+          <div class="radios"><label><input type="radio" name="h1"> Bate com meu PDF</label><label><input type="radio" name="h1"> Não bate</label></div>
+        </div>
+      </td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">08/2026</span></td><td><span class="cel"><span class="num">R$ 7.220,83</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">09/2026</span></td><td><span class="cel"><span class="num">R$ 7.220,83</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">10/2026</span></td><td><span class="cel"><span class="num">R$ 7.424,06</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">11/2026</span></td><td><span class="cel"><span class="num">R$ 7.424,06</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+      <tr class="faixa"><td class="pl"><span class="mes">12/2026</span> <span class="rot">13º</span></td><td><span class="cel"><span class="num">R$ 7.424,06</span><span class="rot">valor exato</span></span></td><td><span class="cel"><span class="num">R$ 8.475,55</span><span class="rot">valor exato</span></span></td><td><span class="quieto">dentro do teto</span></td><td><span class="quieto">—</span></td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="a">
+    <div class="letter">A</div>
+    <div class="content"><h3>Fico com A</h3><p>Só a natureza sobe para o cabeçalho. A grade continua igual, com a coluna Teto.</p></div>
+  </div>
+  <div class="option" data-choice="b">
+    <div class="letter">B</div>
+    <div class="content"><h3>Fico com B</h3><p>Teto vira enunciado acima da tabela, "dentro do teto" ocupa as duas colunas vazias, dinheiro à direita.</p></div>
+  </div>
+</div>
+</div></body></html>
