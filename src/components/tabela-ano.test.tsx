@@ -289,4 +289,47 @@ describe('TabelaAno', () => {
     montar({ ano: 2024 });
     expect(enunciado()!.closest('.no-print')).toBeNull();
   });
+
+  it('mês dentro do teto diz isso uma vez só, numa célula fundida', () => {
+    montar({ ano: 2024 });
+    const linha = screen.getByRole('button', { name: /12\/2024/ }).closest('tr')!;
+    const fundida = [...linha.querySelectorAll('td')].find((td) => td.colSpan === 2)!;
+    expect(fundida.textContent).toBe('dentro do teto');
+    expect(linha.textContent).not.toContain('—');
+  });
+
+  // Review Focus: tem valor em "Acima do teto", então não funde. O fixture não traz esse
+  // caso, então ele é montado aqui, como `mapa.test.ts` já monta o dele.
+  it('acima do teto sem nada a pedir mantém as duas células', () => {
+    const linha = montarMapa(RESULTADO_GATILHOS, {}).find((l) => l.ano === 2024)!;
+    render(
+      <TabelaAno
+        linha={{ ...linha, meses: [{ ...linha.meses[0], retidoAMaiorCentavos: 0 }] }}
+        fontes={FONTES}
+        marcas={{}}
+        competenciaAberta={undefined}
+        onAbrir={vi.fn()}
+        onMarcar={vi.fn()}
+      />,
+    );
+    const linhaDoMes = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    expect(linhaDoMes.textContent).toContain('nada a pedir');
+    expect([...linhaDoMes.querySelectorAll('td')].some((td) => td.colSpan === 2)).toBe(false);
+  });
+
+  it('o mês aberto tem fundo próprio, e a linha do detalhe também', () => {
+    montar({ ano: 2024, competenciaAberta: '08/2024' });
+    const mes = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    expect(mes.className).toMatch(/bg-neutral-100/);
+    expect(screen.getByText('Competência 08/2024').closest('tr')!.className).toMatch(
+      /bg-neutral-100/,
+    );
+  });
+
+  it('fechado, o mês não tem fundo', () => {
+    montar({ ano: 2024 });
+    expect(
+      screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!.className,
+    ).not.toMatch(/bg-neutral-100/);
+  });
 });

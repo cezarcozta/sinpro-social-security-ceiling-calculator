@@ -66,7 +66,7 @@ function DetalheDoMes({
   const { competencia, prescricao } = mes;
 
   return (
-    <fieldset className="flex flex-col gap-2 px-1 py-2">
+    <fieldset className="my-1 flex flex-col gap-2 border-l-2 border-neutral-300 py-2 pr-1 pl-4">
       <legend className="px-1 font-medium">Competência {competencia}</legend>
 
       {mes.decimoTerceiro && (
@@ -271,7 +271,11 @@ export function TabelaAno({
 
             return (
               <Fragment key={mes.competencia}>
-                <tr className={`border-b border-neutral-200 align-baseline ${faixa}`}>
+                <tr
+                  className={`border-b border-neutral-200 align-baseline ${faixa} ${
+                    aberto ? 'bg-neutral-100' : ''
+                  }`}
+                >
                   <td className="py-1 pr-4 pl-2">
                     <button
                       type="button"
@@ -311,36 +315,42 @@ export function TabelaAno({
                       />
                     </td>
                   )}
-                  <td className="py-1 pr-4 text-right">
-                    {mes.excedeuTeto ? (
-                      <Dinheiro
-                        centavos={mes.baseExcedenteCentavos}
-                        natureza="exato"
-                        elegibilidade="naoSeAplica"
-                        rotuladoPor={COLUNAS.acima.declaracao}
-                      />
-                    ) : (
-                      <span className="text-sm text-neutral-700">dentro do teto</span>
-                    )}
-                  </td>
-                  <td className="py-1 pr-4 text-right">
-                    {mes.retidoAMaiorCentavos > 0 ? (
-                      <Dinheiro
-                        centavos={mes.retidoAMaiorCentavos}
-                        natureza="estimado"
-                        elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
-                        rotuladoPor={COLUNAS.pago.declaracao}
-                      />
-                    ) : (
-                      <span className="text-sm text-neutral-700">
-                        {mes.excedeuTeto ? 'nada a pedir' : '—'}
-                      </span>
-                    )}
-                  </td>
+                  {/* Mês dentro do teto não tem excesso nem crédito: as duas colunas
+                      diziam a mesma coisa em duas células ("dentro do teto" e "—"), onze
+                      vezes por ano. Fundidas, a frase fica uma vez, e a linha do mês que
+                      estourou é a única com as duas células preenchidas. */}
+                  {mes.excedeuTeto ? (
+                    <>
+                      <td className="py-1 pr-4 text-right">
+                        <Dinheiro
+                          centavos={mes.baseExcedenteCentavos}
+                          natureza="exato"
+                          elegibilidade="naoSeAplica"
+                          rotuladoPor={COLUNAS.acima.declaracao}
+                        />
+                      </td>
+                      <td className="py-1 pr-4 text-right">
+                        {mes.retidoAMaiorCentavos > 0 ? (
+                          <Dinheiro
+                            centavos={mes.retidoAMaiorCentavos}
+                            natureza="estimado"
+                            elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
+                            rotuladoPor={COLUNAS.pago.declaracao}
+                          />
+                        ) : (
+                          <span className="text-sm text-neutral-700">nada a pedir</span>
+                        )}
+                      </td>
+                    </>
+                  ) : (
+                    <td colSpan={2} className="py-1 pr-4 text-right text-sm text-neutral-700">
+                      dentro do teto
+                    </td>
+                  )}
                 </tr>
 
                 {aberto && (
-                  <tr className={`border-b border-neutral-200 ${faixa}`}>
+                  <tr className={`border-b border-neutral-200 bg-neutral-100 ${faixa}`}>
                     <td colSpan={colunas.length + 1} className="py-1">
                       <DetalheDoMes
                         mes={mes}
