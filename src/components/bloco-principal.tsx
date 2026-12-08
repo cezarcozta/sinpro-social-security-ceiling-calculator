@@ -31,6 +31,17 @@ import { Dinheiro } from './dinheiro';
 const meses = (n: number): string => (n === 1 ? '1 mês' : `${n} meses`);
 
 /**
+ * Pluralização de "competência" — o que o motor de fato conta.
+ *
+ * `mesesAvaliados` é `competencias.length`, e o 13º é uma competência própria (`13/AAAA`),
+ * com teto isolado e coluna própria no mapa. Chamar isso de "mês" convidava à aritmética de
+ * calendário: o Cesar leu "71 meses", lembrou dos cinco anos e perguntou de onde vinham 11
+ * meses a mais que 60. Os dois recortes são independentes, e a palavra errada era metade da
+ * armadilha. `meses()` continua existindo para as frases que falam de meses de verdade.
+ */
+const competencias = (n: number): string => (n === 1 ? '1 competência' : `${n} competências`);
+
+/**
  * Qual dos seis vereditos a tela dá. A primeira condição que casar vence, e a ordem é o
  * requisito: o que não pôde ser avaliado vem antes do que está sangrando, que vem antes do
  * que o professor negou, que vem antes do dinheiro parado.
@@ -90,8 +101,8 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
       fora: false,
       texto: (
         <>
-          meses em que a soma dos seus salários passou do teto, dos {acumulado.mesesAvaliados}{' '}
-          avaliados
+          competências em que a soma dos seus salários passou do teto, das{' '}
+          {acumulado.mesesAvaliados} avaliadas
         </>
       ),
     },
@@ -150,10 +161,11 @@ function Conta({ acumulado }: { acumulado: Acumulado }): ReactNode {
       </h3>
 
       <p className="text-base text-neutral-800">
-        Seu extrato trouxe <strong>{meses(acumulado.mesesAvaliados)}</strong> dentro do período
-        que esta calculadora cobre (2021 a 2026) — são os mesmos do mapa aqui embaixo. Em{' '}
-        {acumulado.mesesAcimaDoTeto} deles a soma dos seus salários passou do teto. Nem todo mês
-        acima do teto vira dinheiro a pedir, e esta é a conta inteira:
+        Seu extrato trouxe <strong>{competencias(acumulado.mesesAvaliados)}</strong> dentro do
+        período que esta calculadora cobre, 2021 a 2026 — as mesmas do mapa aqui embaixo, onde o
+        13º tem coluna própria porque tem teto próprio. Em {acumulado.mesesAcimaDoTeto} delas a
+        soma dos seus salários passou do teto. Nem toda competência acima do teto vira dinheiro
+        a pedir, e esta é a conta inteira:
       </p>
 
       <ul className="flex flex-col" aria-label="Por que nem todo mês acima do teto vira dinheiro a pedir">
@@ -234,9 +246,10 @@ export function BlocoPrincipal({
 
       {caso === 'limpo' && (
         <p className="text-base">
-          Em nenhum dos {acumulado.mesesAvaliados} meses avaliados a soma dos seus vínculos
-          passou do teto do INSS. Vale conferir mês a mês de todo modo: a leitura do extrato é
-          automática e pode falhar.
+          {acumulado.mesesAvaliados === 1
+            ? 'Na única competência avaliada a soma dos seus vínculos não passou do teto do INSS.'
+            : `Em nenhuma das ${acumulado.mesesAvaliados} competências avaliadas a soma dos seus vínculos passou do teto do INSS.`}{' '}
+          Vale conferir mês a mês de todo modo: a leitura do extrato é automática e pode falhar.
         </p>
       )}
 
@@ -249,8 +262,8 @@ export function BlocoPrincipal({
 
       {caso === 'semPedido' && (
         <p className="text-base">
-          Em {meses(acumulado.mesesAcimaDoTeto)} dos {acumulado.mesesAvaliados} avaliados a soma
-          dos seus salários passou do teto do INSS, e não há nada que dê para pedir de volta
+          Em {meses(acumulado.mesesAcimaDoTeto)} das {acumulado.mesesAvaliados} competências
+          avaliadas a soma dos seus salários passou do teto do INSS, e não há nada que dê para pedir de volta
           hoje. A conta abaixo diz por quê, linha por linha.
         </p>
       )}

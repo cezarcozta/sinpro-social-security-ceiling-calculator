@@ -190,11 +190,27 @@ describe('BlocoPrincipal — a sangria em curso', () => {
 });
 
 describe('BlocoPrincipal — a conta', () => {
-  it('a conta parte dos meses avaliados, não de um número sem origem', () => {
+  it('a conta parte das competências avaliadas, não de um número sem origem', () => {
     montar({ sangria: { tipo: 'recente', competencia: '11/2026' }, acumulado: SEIS });
     const intro = screen.getByText(/dentro do período que esta calculadora cobre/i);
-    expect(intro.textContent).toContain('71 meses');
+    expect(intro.textContent).toContain('71 competências');
+    expect(intro.textContent).not.toContain('71 meses');
     expect(intro.textContent).toContain('16');
+    // O 13º é a razão de 71 não ser um número de meses: ela fica na própria frase.
+    expect(intro.textContent).toMatch(/13º/);
+  });
+
+  it('uma competência só não vira "1 competências"', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 1, mesesAcimaDoTeto: 1, mesesAPedir: 1 }) });
+    expect(document.body.textContent).toContain('1 competência');
+    expect(document.body.textContent).not.toContain('1 competências');
+  });
+
+  it('o caso limpo concorda no plural e na palavra', () => {
+    montar({ acumulado: acumulado({ mesesAvaliados: 1 }) });
+    const texto = document.body.textContent ?? '';
+    expect(texto).toMatch(/na única competência avaliada/i);
+    expect(texto).not.toMatch(/nenhum dos .* meses avaliados/i);
   });
 
   it('as linhas aparecem e a conta fecha', () => {
