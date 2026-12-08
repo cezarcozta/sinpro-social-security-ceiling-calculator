@@ -68,11 +68,46 @@ describe('TabelaAno', () => {
     montar({ ano: 2024 });
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Mês',
-      'Soma do mês',
-      'Teto',
-      'Acima do teto',
-      'Pago a mais',
+      'Soma do mêsvalor exato',
+      'Tetovalor exato',
+      'Acima do tetovalor exato',
+      'Pago a maisestimado',
     ]);
+  });
+
+  it('o cabeçalho carrega a natureza da coluna', () => {
+    montar({ ano: 2024 });
+    const cabecalhos = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(cabecalhos[1]).toMatch(/Soma do mês.*valor exato/);
+    expect(cabecalhos[cabecalhos.length - 1]).toMatch(/Pago a mais.*estimado/);
+  });
+
+  it('a célula não repete o que o cabeçalho já disse', () => {
+    montar({ ano: 2024 });
+    const linha = screen.getByRole('button', { name: /08\/2024/ }).closest('tr')!;
+    expect(linha.textContent).toContain('R$ 9.500,00');
+    expect(linha.textContent).not.toMatch(/valor exato/);
+  });
+
+  // Review Focus: a elegibilidade diverge da declarada, então reaparece.
+  it('o mês prescrito ainda diz "prescrito" na célula', () => {
+    montar({ ano: 2021 });
+    expect(
+      screen.getByRole('button', { name: /02\/2021/ }).closest('tr')!.textContent,
+    ).toMatch(/prescrito/);
+  });
+
+  it('o mês no prazo diz "no prazo" na célula', () => {
+    montar({ ano: 2026 });
+    expect(
+      screen.getByRole('button', { name: /09\/2026/ }).closest('tr')!.textContent,
+    ).toMatch(/no prazo/);
+  });
+
+  it('o mês não encosta na soma', () => {
+    montar({ ano: 2024 });
+    const td = screen.getByRole('button', { name: /08\/2024/ }).closest('td')!;
+    expect(td.className).toMatch(/pr-4|px-/);
   });
 
   it('o mês fechado mostra a marca de conferido, e nenhum radio', () => {
@@ -191,10 +226,15 @@ describe('TabelaAno', () => {
     expect(screen.queryByText('R$ 0,00')).toBeNull();
   });
 
-  it('todo valor em dinheiro tem rótulo de natureza colado', () => {
+  it('todo valor em dinheiro é rotulado — pela célula ou pela coluna', () => {
     montar({ ano: 2026, competenciaAberta: '09/2026' });
-    for (const valor of document.querySelectorAll('span.whitespace-nowrap')) {
-      expect(valor.parentElement!.textContent).toMatch(/estimado|lido do extrato|valor exato/);
+    const cabecalhos = screen.getAllByRole('columnheader').map((h) => h.textContent ?? '');
+    const natureza = /estimado|lido do extrato|valor exato/;
+    for (const valor of document.querySelectorAll('tbody span.whitespace-nowrap')) {
+      // O rótulo próprio é o do vizinho imediato, como no teste antigo — não o da célula
+      // inteira, senão um "estimado" de outra fonte pagadora cobriria o valor ao lado.
+      if (natureza.test(valor.parentElement!.textContent ?? '')) continue;
+      expect(cabecalhos[valor.closest('td')!.cellIndex]).toMatch(natureza);
     }
   });
 });

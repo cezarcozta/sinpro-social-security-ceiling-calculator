@@ -4,7 +4,7 @@ import { textoDivergencia } from '@/lib/apresentacao/divergencia';
 import type { FontePagadora } from '@/lib/apresentacao/fontes';
 import type { Celula, LinhaAno } from '@/lib/apresentacao/mapa';
 import type { Marca, Marcas } from '@/lib/apresentacao/veredito';
-import { Dinheiro } from './dinheiro';
+import { Dinheiro, rotuloDe, type Declaracao } from './dinheiro';
 
 /**
  * A tabela do ano, mês a mês, com o mês aberto expandido: a metade de baixo da tela
@@ -147,6 +147,31 @@ function DetalheDoMes({
 }
 
 /**
+ * As colunas de dinheiro, declaradas **uma vez**: o `<th>` imprime a natureza e a célula
+ * recebe a mesma declaração em `rotuladoPor`, então cabeçalho e célula não têm como
+ * divergir por descuido. É o que permite tirar "valor exato" de dentro de trinta células
+ * sem afrouxar a §9 — o número continua dizendo o que é, só que uma vez por coluna.
+ *
+ * Soma, Teto e Acima do teto são sempre aritmética do motor; Pago a mais é sempre
+ * estimativa. O que varia de mês para mês é só a elegibilidade, e por isso ela continua
+ * saindo na célula.
+ */
+const COLUNAS = {
+  soma: { titulo: 'Soma do mês', declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' } },
+  teto: { titulo: 'Teto', declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' } },
+  acima: {
+    titulo: 'Acima do teto',
+    declaracao: { natureza: 'exato', elegibilidade: 'naoSeAplica' },
+  },
+  pago: {
+    titulo: 'Pago a mais',
+    declaracao: { natureza: 'estimado', elegibilidade: 'naoSeAplica' },
+  },
+} satisfies Record<string, { titulo: string; declaracao: Declaracao }>;
+
+const ORDEM = ['soma', 'teto', 'acima', 'pago'] as const;
+
+/**
  * A faixa da esquerda. Vermelha quando há excesso, cinza quando o excesso prescreveu — e
  * nunca sozinha: a situação também está em texto na linha e no `aria-label` do mapa.
  */
@@ -208,21 +233,20 @@ export function TabelaAno({
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-neutral-300 text-sm">
-            <th scope="col" className="py-1 pl-2 font-medium">
+            <th scope="col" className="py-1 pr-4 pl-2 font-medium">
               Mês
             </th>
-            <th scope="col" className="py-1 font-medium">
-              Soma do mês
-            </th>
-            <th scope="col" className="py-1 font-medium">
-              Teto
-            </th>
-            <th scope="col" className="py-1 font-medium">
-              Acima do teto
-            </th>
-            <th scope="col" className="py-1 font-medium">
-              Pago a mais
-            </th>
+            {ORDEM.map((chave) => {
+              const { titulo, declaracao } = COLUNAS[chave];
+              return (
+                <th key={chave} scope="col" className="py-1 pr-4 text-right font-medium">
+                  {titulo}
+                  <span className="block text-sm font-normal text-neutral-700">
+                    {rotuloDe(declaracao.natureza, declaracao.elegibilidade)}
+                  </span>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -234,7 +258,7 @@ export function TabelaAno({
             return (
               <Fragment key={mes.competencia}>
                 <tr className={`border-b border-neutral-200 align-baseline ${faixa}`}>
-                  <td className="py-1 pl-2">
+                  <td className="py-1 pr-4 pl-2">
                     <button
                       type="button"
                       aria-expanded={aberto}
@@ -255,37 +279,41 @@ export function TabelaAno({
                   {/* Os quatro números ficam na linha **sempre**, aberta ou fechada: o mês que
                       o professor abre é justamente o que ele está conferindo contra o PDF, e
                       era o único que perdia teto, excesso e pago a mais. O papel também. */}
-                  <td className="py-1">
+                  <td className="py-1 pr-4 text-right">
                     <Dinheiro
                       centavos={mes.somaBaseCentavos}
                       natureza="exato"
                       elegibilidade="naoSeAplica"
+                      rotuladoPor={COLUNAS.soma.declaracao}
                     />
                   </td>
-                  <td className="py-1">
+                  <td className="py-1 pr-4 text-right">
                     <Dinheiro
                       centavos={mes.tetoCentavos}
                       natureza="exato"
                       elegibilidade="naoSeAplica"
+                      rotuladoPor={COLUNAS.teto.declaracao}
                     />
                   </td>
-                  <td className="py-1">
+                  <td className="py-1 pr-4 text-right">
                     {mes.excedeuTeto ? (
                       <Dinheiro
                         centavos={mes.baseExcedenteCentavos}
                         natureza="exato"
                         elegibilidade="naoSeAplica"
+                        rotuladoPor={COLUNAS.acima.declaracao}
                       />
                     ) : (
                       <span className="text-sm text-neutral-700">dentro do teto</span>
                     )}
                   </td>
-                  <td className="py-1">
+                  <td className="py-1 pr-4 text-right">
                     {mes.retidoAMaiorCentavos > 0 ? (
                       <Dinheiro
                         centavos={mes.retidoAMaiorCentavos}
                         natureza="estimado"
                         elegibilidade={mes.prescricao.noPrazo ? 'noPrazo' : 'prescrito'}
+                        rotuladoPor={COLUNAS.pago.declaracao}
                       />
                     ) : (
                       <span className="text-sm text-neutral-700">
