@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import type { ResultadoCompetencia } from '@/lib/teto';
 import { textoDivergencia } from '@/lib/apresentacao/divergencia';
 import type { FontePagadora } from '@/lib/apresentacao/fontes';
-import type { Celula, LinhaAno } from '@/lib/apresentacao/mapa';
+import { tetoUnicoDoAno, type Celula, type LinhaAno } from '@/lib/apresentacao/mapa';
 import type { Marca, Marcas } from '@/lib/apresentacao/veredito';
 import { Dinheiro, rotuloDe, type Declaracao } from './dinheiro';
 
@@ -205,6 +205,12 @@ export function TabelaAno({
 }): ReactNode {
   const porCompetencia = new Map(linha.celulas.map((c) => [c.competencia, c]));
 
+  /* O teto só sai da grade quando é um só no ano: doze repetições idênticas são ruído, mas
+     enunciar um teto que não vale para todos os meses seria afirmação falsa. */
+  const tetoDoAno = tetoUnicoDoAno(linha);
+  const colunas = ORDEM.filter((chave) => chave !== 'teto' || tetoDoAno === null);
+  const temDecimoTerceiro = linha.meses.some((m) => m.competencia.startsWith('13/'));
+
   return (
     <div className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">
@@ -230,13 +236,21 @@ export function TabelaAno({
         </span>
       </p>
 
+      {tetoDoAno !== null && (
+        <p className="flex flex-wrap items-baseline gap-x-2 border-b border-neutral-200 pb-2 text-base">
+          <span>Teto de {linha.ano}:</span>
+          <Dinheiro centavos={tetoDoAno} natureza="exato" elegibilidade="naoSeAplica" />
+          <span>por mês.{temDecimoTerceiro ? ' O 13º tem teto próprio.' : ''}</span>
+        </p>
+      )}
+
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-neutral-300 text-sm">
             <th scope="col" className="py-1 pr-4 pl-2 font-medium">
               Mês
             </th>
-            {ORDEM.map((chave) => {
+            {colunas.map((chave) => {
               const { titulo, declaracao } = COLUNAS[chave];
               return (
                 <th key={chave} scope="col" className="py-1 pr-4 text-right font-medium">
@@ -287,14 +301,16 @@ export function TabelaAno({
                       rotuladoPor={COLUNAS.soma.declaracao}
                     />
                   </td>
-                  <td className="py-1 pr-4 text-right">
-                    <Dinheiro
-                      centavos={mes.tetoCentavos}
-                      natureza="exato"
-                      elegibilidade="naoSeAplica"
-                      rotuladoPor={COLUNAS.teto.declaracao}
-                    />
-                  </td>
+                  {tetoDoAno === null && (
+                    <td className="py-1 pr-4 text-right">
+                      <Dinheiro
+                        centavos={mes.tetoCentavos}
+                        natureza="exato"
+                        elegibilidade="naoSeAplica"
+                        rotuladoPor={COLUNAS.teto.declaracao}
+                      />
+                    </td>
+                  )}
                   <td className="py-1 pr-4 text-right">
                     {mes.excedeuTeto ? (
                       <Dinheiro
@@ -325,7 +341,7 @@ export function TabelaAno({
 
                 {aberto && (
                   <tr className={`border-b border-neutral-200 ${faixa}`}>
-                    <td colSpan={5} className="py-1">
+                    <td colSpan={colunas.length + 1} className="py-1">
                       <DetalheDoMes
                         mes={mes}
                         fontes={fontes.get(mes.competencia) ?? []}
