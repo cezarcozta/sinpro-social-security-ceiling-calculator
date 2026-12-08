@@ -108,3 +108,18 @@ export function montarMapa(teto: ResultadoTeto, marcas: Marcas): LinhaAno[] {
 export function anoInicial(linhas: LinhaAno[]): number | undefined {
   return (linhas.find((l) => l.mesesAcimaDoTeto > 0) ?? linhas[0])?.ano;
 }
+
+/**
+ * O teto do ano, quando há um só — e `null` quando não há.
+ *
+ * "O teto é anual" é falso no modelo: `teto/tabelas.ts` resolve a vigência por
+ * **competência**, e 2023 tem duas (a de maio mexeu na primeira faixa). Enunciar
+ * "Teto de AAAA: R$ X" num ano de dois tetos seria afirmação falsa na tela — pior que a
+ * coluna repetida que o enunciado veio substituir. Então é pergunta aos dados da linha.
+ *
+ * Ano sem mês avaliado também devolve `null`: não há teto a enunciar.
+ */
+export function tetoUnicoDoAno(linha: LinhaAno): number | null {
+  const tetos = new Set(linha.meses.map((m) => m.tetoCentavos));
+  return tetos.size === 1 ? [...tetos][0] : null;
+}

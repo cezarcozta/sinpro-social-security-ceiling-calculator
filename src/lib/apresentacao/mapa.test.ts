@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anoInicial, estadoDaCompetencia, montarMapa } from './mapa';
+import { anoInicial, estadoDaCompetencia, montarMapa, tetoUnicoDoAno } from './mapa';
 import { RESULTADO_GATILHOS, RESULTADO_VAZIO } from './__fixtures__/gatilhos';
 import type { ResultadoCompetencia, ResultadoTeto } from '@/lib/teto';
 
@@ -129,5 +129,27 @@ describe('anoInicial', () => {
 
   it('sem competência avaliada nenhuma, não há ano', () => {
     expect(anoInicial(montarMapa(RESULTADO_VAZIO, {}))).toBeUndefined();
+  });
+});
+
+describe('tetoUnicoDoAno', () => {
+  const linhaDe = (ano: number) => montarMapa(RESULTADO_GATILHOS, {}).find((l) => l.ano === ano)!;
+
+  it('ano com um teto só devolve o teto', () => {
+    const linha = linhaDe(2024);
+    expect(tetoUnicoDoAno(linha)).toBe(linha.meses[0].tetoCentavos);
+  });
+
+  it('ano com dois tetos devolve null', () => {
+    const linha = linhaDe(2024);
+    const misturado = {
+      ...linha,
+      meses: [linha.meses[0], { ...linha.meses[1], tetoCentavos: 999999 }],
+    };
+    expect(tetoUnicoDoAno(misturado)).toBeNull();
+  });
+
+  it('ano sem mês avaliado devolve null', () => {
+    expect(tetoUnicoDoAno({ ...linhaDe(2024), meses: [] })).toBeNull();
   });
 });
